@@ -494,6 +494,19 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
   </section>
 </main>
 
+<script>
+/* safety net: a script error must never leave a blank page; it shows what failed (and the browser) so it can be reported */
+window.addEventListener('error', function (e) {
+  try {
+    if (document.getElementById('bootErr')) return;
+    var d = document.createElement('div'); d.id = 'bootErr'; d.setAttribute('role', 'alert');
+    d.style.cssText = 'margin:16px;padding:14px 16px;border:2px solid #c40026;border-radius:12px;background:#fff;color:#8c193c;font:14px system-ui,sans-serif';
+    d.textContent = 'The dashboard could not start: ' + (e && e.message ? e.message : 'script error') + (e && e.lineno ? ' (line ' + e.lineno + ')' : '') + ' - ' + navigator.userAgent;
+    (document.body || document.documentElement).insertBefore(d, (document.body || document.documentElement).firstChild);
+  } catch (x) {}
+});
+</script>
+<noscript><p style="margin:16px;padding:14px;border:2px solid #c40026;border-radius:12px;font:14px system-ui,sans-serif">JavaScript is turned off: the dashboard needs it.</p></noscript>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
 /* ====== CONFIG : lue dans la DE DASH_Config par le serveur (voir README) - rien a modifier ici ====== */
