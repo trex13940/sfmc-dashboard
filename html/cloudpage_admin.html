@@ -567,8 +567,8 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
 <body>
 <header><h1>Marketing journeys dashboard – administration</h1><p class="sub">IP allowlist, settings, labels, link names, journey names and product mapping</p>
   <div class="tabbar tabs" id="tabbar" role="tablist" aria-label="Administration sections" hidden>
-    <button type="button" class="tabbtn tab" role="tab" id="tab-ip" data-tab="ip" aria-controls="p-ip" aria-selected="true" tabindex="0">IP allowlist<span class="cnt" id="cntIp">0</span></button>
-    <button type="button" class="tabbtn tab" role="tab" id="tab-cfg" data-tab="cfg" aria-controls="p-cfg" aria-selected="false" tabindex="-1">Settings</button>
+    <button type="button" class="tabbtn tab" role="tab" id="tab-cfg" data-tab="cfg" aria-controls="p-cfg" aria-selected="true" tabindex="0">Settings</button>
+    <button type="button" class="tabbtn tab" role="tab" id="tab-ip" data-tab="ip" aria-controls="p-ip" aria-selected="false" tabindex="-1">IP allowlist<span class="cnt" id="cntIp">0</span></button>
     <button type="button" class="tabbtn tab" role="tab" id="tab-lab" data-tab="lab" aria-controls="p-lab" aria-selected="false" tabindex="-1">Friendly labels<span class="cnt" id="cntLab">0</span></button>
     <button type="button" class="tabbtn tab" role="tab" id="tab-link" data-tab="link" aria-controls="p-link" aria-selected="false" tabindex="-1">Link names<span class="cnt" id="cntLink">0</span></button>
     <button type="button" class="tabbtn tab" role="tab" id="tab-jn" data-tab="jn" aria-controls="p-jn" aria-selected="false" tabindex="-1">Journey names<span class="cnt" id="cntJn">0</span></button>
@@ -578,7 +578,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
   <div id="gate" hidden><div class="panel" style="margin-top:18px"><h2 id="gateTitle"></h2><p class="sub" id="gateText"></p></div></div>
   <div id="app" hidden>
 
-    <section class="panel" id="p-ip" role="tabpanel" aria-labelledby="tab-ip">
+    <section class="panel" id="p-ip" role="tabpanel" aria-labelledby="tab-ip" hidden>
       <div class="bar">
         <div><h2>IP allowlist</h2><p class="sub" style="margin:0">Addresses allowed to open the dashboard and this page: an IPv4 address, an IPv4 range (CIDR, e.g. 203.0.113.0/24) or an IPv6 address.</p></div>
         <p style="margin:0">Your IP: <span class="mono" id="yourIp"></span> <span class="pill" id="yourState"></span></p>
@@ -592,7 +592,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
       <table id="tIp"></table>
     </section>
 
-    <section class="panel" id="p-cfg" role="tabpanel" aria-labelledby="tab-cfg" hidden>
+    <section class="panel" id="p-cfg" role="tabpanel" aria-labelledby="tab-cfg">
       <div class="bar">
         <div><h2>Settings</h2><p class="sub" style="margin:0">Stored in the DASH_Config data extension. A setting that is not set uses its default value. Changes apply immediately.</p></div>
         <input id="cfgFilter" type="search" placeholder="Filter settings..." aria-label="Filter settings" size="24">
@@ -703,9 +703,9 @@ const GROUPS = [
   {id:'dash', t:'Dashboard settings', items:['api_url','alert_drop_pct','alert_min_sends','alert_min_days','reco_min_sends','reco_min_leads','reco_gap_pt','asset_strip_extra']},
   {id:'de',   t:'Data extension names (advanced)', items:['ip_de_key','ip_de_name','link_de_name','link_de_key','link_budget_ms','audience_dist_de','contact_geo_de','publist_snapshot_de','publist_monthly_de','product_map_de','product_map_name','journey_map_de','journey_map_name','admin_log_de']}
 ];
-const TABS = ['ip','cfg','lab','link','jn','prod'];
+const TABS = ['cfg','ip','lab','link','jn','prod'];
 const maskIp = v => { const s = String(v||''), m = s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(\/\d+)?$/); if (m) return 'xxx.xxx.'+m[3]+'.'+m[4]+(m[5]||''); const g = s.split(':'); return g.length>2 ? 'xxxx:xxxx:...:'+g[g.length-1] : s; };
-let ST = {ips:[], cfg:[], yourIp:'', pmap:[], pmapErr:'', jmap:[], jmapErr:''}, JNFILTER = '', JNSHOW = 'all', JNSEL = new Set(), TAB = 'ip', FILTER = '', FOCUS = null, IPFILTER = '', IPSEL = new Set();
+let ST = {ips:[], cfg:[], yourIp:'', pmap:[], pmapErr:'', jmap:[], jmapErr:''}, JNFILTER = '', JNSHOW = 'all', JNSEL = new Set(), TAB = 'cfg', FILTER = '', FOCUS = null, IPFILTER = '', IPSEL = new Set();
 const OPEN = {keys:true, dash:true, de:false};
 /* native modal <dialog>: focus lands on Cancel (the safe action), Esc cancels, focus returns to the button that opened it */
 function ask(text, okLabel){
@@ -732,7 +732,7 @@ function showTab(t, focus){
   TAB = t;
   document.querySelectorAll('.tabbtn').forEach(b=>{ const on=b.dataset.tab===t; b.setAttribute('aria-selected',on); b.tabIndex=on?0:-1; if(on&&focus) b.focus(); });
   TABS.forEach(x=>$('p-'+x).hidden = x!==t);
-  try{ history.replaceState(null,'',location.pathname+location.search+(t==='ip'?'':'#'+t)); }catch(e){}
+  try{ history.replaceState(null,'',location.pathname+location.search+(t==='cfg'?'':'#'+t)); }catch(e){}
 }
 function renderIp(){
   $('yourIp').textContent = ST.yourIp||'?';
