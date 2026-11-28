@@ -464,7 +464,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
       <div id="srMsg" class="warn" role="status" hidden></div>
       <div id="srCards" class="cards"></div>
       <div class="charts"><div class="card"><canvas id="s1"></canvas></div><div class="card"><canvas id="s2"></canvas></div><div class="card"><canvas id="s3"></canvas></div></div>
-      <div class="charts"><div class="card"><canvas id="s4"></canvas></div><div class="card"><canvas id="s5"></canvas></div></div>
+      <div class="charts"><div class="card"><canvas id="s4"></canvas></div><div class="card"><canvas id="s5"></canvas></div><div class="card"><canvas id="s6"></canvas></div></div>
       <div class="h2">Weekly figures</div>
       <div class="wrap"><table id="tSr"></table></div>
       <div class="note" id="srNote"></div>
@@ -988,14 +988,16 @@ function viewSender(){
     {title:(est?'Estimated sender score':'Sender score')+' by week (/100)',max:100,labels:lb,sets:[{l:est?'Estimated score':'Score',d:W.map(w=>w.score),color:'#c30045',colorD:'#ff7da3'}]},
     {title:'Complaint rate by week (most complaining domain)',pct:true,labels:lb,sets:[{l:'Complaint %',d:f('compl'),color:PAL_C,colorD:'#ff7da3'},{l:'Average (60 days)',d:f('avgCompl'),color:'#8a97a2',colorD:'#6b7885',ref:true},{l:'Warning 0,1 %',d:W.map(()=>0.001),color:'#a86600',colorD:'#f0b24a',ref:true},{l:'Critical 0,3 %',d:W.map(()=>0.003),color:'#c40026',colorD:'#ff6b85',ref:true}]},
     {title:'Bounce rate by week',pct:true,labels:lb,sets:[{l:'Bounce %',d:f('bounce'),color:PAL_C,colorD:'#ff7da3'},{l:'Average (60 days)',d:f('avgBounce'),color:'#8a97a2',colorD:'#6b7885',ref:true},{l:'Warning 2 %',d:W.map(()=>0.02),color:'#a86600',colorD:'#f0b24a',ref:true},{l:'Critical 5 %',d:W.map(()=>0.05),color:'#c40026',colorD:'#ff6b85',ref:true}]},
+    {title:'Bounce categories by week (% of sends)',pct:true,labels:lb,sets:[['Hard','hard','#c40026','#ff6b85'],['Soft','soft','#a86600','#f0b24a'],['Block','block','#6a3d9a','#b794f4'],['Other','other','#2a7fb8','#6cb8ee'],['Unknown','unknown','#8a97a2','#6b7885']].map(([l,k,c,cd])=>({l,color:c,colorD:cd,d:f(k)}))},
     {title:'Open, click and unsubscribe rates by week',pct:true,labels:lb,sets:[{l:'Open %',d:f('open')},{l:'Click %',d:f('click')},{l:'Unsubscribe %',d:f('unsub')}]},
     {title:'Sends by week',labels:lb,sets:[{l:'Sends',d:W.map(w=>inProg && w===cur ? null : w.sends)},{l:'Average',d:W.map(w=>w.avgSends||null),color:'#8a97a2',colorD:'#6b7885',ref:true}]}
-  ], ['s1','s2','s3','s4','s5']);
+  ], ['s1','s2','s3','s4','s5','s6']);
   const keyCols = [{k:'name',l:'Week ending',v:a=>a.week,f:a=>esc(a.week)+(a===cur && inProg?' <span class="d">(in progress)</span>':'')}];
   const cols = [
     {k:'score',l:est?'Score (est.)':'Score',v:a=>a.score,f:a=>a.score+' / 100'},
     {k:'sends',l:'Sends',v:a=>a.sends,f:a=>n(a.sends)},
     {k:'bounce',l:'Bounce %',v:a=>a.bounce??-1,f:a=>fx(a.bounce)},
+    {k:'hard',l:'Hard %',v:a=>a.hard??-1,f:a=>fx(a.hard)},
     {k:'compl',l:'Complaint %',v:a=>a.compl??-1,f:a=>fx(a.compl),cls:a=>a.compl>=0.3?'bad':''},
     {k:'open',l:'Open %',v:a=>a.open??-1,f:a=>fx(a.open)},
     {k:'click',l:'Click %',v:a=>a.click??-1,f:a=>fx(a.click)},
