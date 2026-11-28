@@ -545,6 +545,7 @@ button.danger{font-size:.8rem;padding:0 14px;border-radius:20px;background:var(-
 .grp>summary::before{content:"\25B8";color:var(--tx-red);margin-right:8px;display:inline-block;transition:transform .15s}
 .grp[open]>summary::before{transform:rotate(90deg)}
 .grp>summary .l{flex:1}
+.grpbody{padding:12px 16px 4px}
 .srow{display:grid;grid-template-columns:minmax(200px,1.2fr) minmax(220px,1fr) 160px;gap:10px 16px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
 .srow .sl b{display:block}.srow .sl .d{display:block;margin-top:1px;line-height:1.3}
 .srow.custom .sl b::after{content:"custom";margin-left:8px;font-size:.65rem;font-weight:700;color:var(--tx-red);border:1px solid var(--pink-mid);border-radius:8px;padding:0 6px;vertical-align:middle}
@@ -588,8 +589,12 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
         <label>Description (optional)<input id="ipDesc" maxlength="200" size="34" placeholder="Office, VPN, review session..."></label>
         <button type="submit">Add</button>
       </form>
+      <details class="grp" id="ipList"><summary><span class="l">Allowed addresses</span><span class="pill" id="ipCount">0</span></summary>
+        <div class="grpbody">
       <div class="row" id="ipTools"><label class="grow">Search the list<input id="ipFilter" type="search" placeholder="address or description..." autocomplete="off"></label><button type="button" class="danger" id="ipBulk" hidden>Remove selected</button></div>
       <table id="tIp"></table>
+        </div>
+      </details>
     </section>
 
     <section class="panel" id="p-cfg" role="tabpanel" aria-labelledby="tab-cfg">
@@ -706,7 +711,7 @@ const GROUPS = [
 const TABS = ['cfg','ip','lab','link','jn','prod'];
 const maskIp = v => { const s = String(v||''), m = s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(\/\d+)?$/); if (m) return 'xxx.xxx.'+m[3]+'.'+m[4]+(m[5]||''); const g = s.split(':'); return g.length>2 ? 'xxxx:xxxx:...:'+g[g.length-1] : s; };
 let ST = {ips:[], cfg:[], yourIp:'', pmap:[], pmapErr:'', jmap:[], jmapErr:''}, JNFILTER = '', JNSHOW = 'all', JNSEL = new Set(), TAB = 'cfg', FILTER = '', FOCUS = null, IPFILTER = '', IPSEL = new Set();
-const OPEN = {keys:true, dash:true, de:false};
+const OPEN = {keys:false, dash:false, de:false};   /* every box is closed when the page opens */
 /* native modal <dialog>: focus lands on Cancel (the safe action), Esc cancels, focus returns to the button that opened it */
 function ask(text, okLabel){
   return new Promise(resolve=>{
@@ -738,7 +743,7 @@ function renderIp(){
   $('yourIp').textContent = ST.yourIp||'?';
   const allowed = ST.ips.some(x=>x.you);
   $('yourState').textContent = allowed ? 'allowed' : 'not in the list'; $('yourState').className = 'pill'+(allowed?' ok':'');
-  $('cntIp').textContent = ST.ips.length;
+  $('cntIp').textContent = ST.ips.length; $('ipCount').textContent = ST.ips.length;
   const fl = IPFILTER.trim().toLowerCase(), shown = ST.ips.filter(x=>!fl || (maskIp(x.ip)+' '+x.desc).toLowerCase().includes(fl));
   IPSEL.forEach(k=>{ if (!ST.ips.some(x=>x.ip===k)) IPSEL.delete(k); });
   $('tIp').innerHTML = '<thead><tr><th style="width:32px"><input type="checkbox" id="ipAll" aria-label="Select all shown"></th><th>IP address / range</th><th>Description</th><th></th></tr></thead><tbody>'+
