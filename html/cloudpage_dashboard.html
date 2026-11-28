@@ -199,7 +199,7 @@ button.btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin-bottom:16px}
 .card{background:var(--card);border:2px solid transparent;border-radius:16px;padding:14px 16px;box-shadow:var(--shadow-tile);transition:transform .15s,border-color .15s}
 .card:hover{transform:scale(1.015);border-color:var(--red)}
-.cards .card{position:relative}.card .sp{position:absolute;right:12px;bottom:12px;opacity:.9}@media (max-width:480px){.card .sp{display:none}}.card .sp polyline{fill:none;stroke:var(--red);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.card .sp circle{fill:var(--red)}
+.cards .card{position:relative}.card[data-go]{cursor:pointer}.card .sp{position:absolute;right:12px;bottom:12px;opacity:.9}@media (max-width:480px){.card .sp{display:none}}.card .sp polyline{fill:none;stroke:var(--red);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.card .sp circle{fill:var(--red)}
 .cards.tiered .card.sec .sp{display:none}
 .card b{display:block;font-size:1.5rem;line-height:1.1;font-weight:600;color:var(--fg);margin-bottom:4px}   /* neutral: red / green are kept for the deltas and alerts */
 .cards.tiered{grid-template-columns:repeat(60,1fr)}
@@ -356,6 +356,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
   <div id="errBox" class="errbox" role="alert" hidden><b id="errMsg"></b><p id="errDetail"></p><button class="btn" id="bRetry" type="button">Retry</button></div>
     <div class="subnav" id="insNav" role="group" aria-label="Insights views" hidden>
       <button type="button" class="chip" data-sub="deliv" aria-pressed="true">Deliverability</button>
+      <button type="button" class="chip" data-sub="sender" aria-pressed="false">Sender rating</button>
       <button type="button" class="chip" data-sub="aud" aria-pressed="false">Subscriber base</button>
       <button type="button" class="chip" data-sub="lists" aria-pressed="false">Publication lists</button>
       <button type="button" class="chip" data-sub="geo" aria-pressed="false">Geography</button>
@@ -458,6 +459,15 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
       <div class="h2">Publication lists</div>
       <div class="wrap"><table id="tPl"></table></div>
       <div class="note" id="plNote"></div>
+    </div>
+    <div id="ins-sender" hidden>
+      <div id="srMsg" class="warn" role="status" hidden></div>
+      <div id="srCards" class="cards"></div>
+      <div class="charts"><div class="card"><canvas id="s1"></canvas></div><div class="card"><canvas id="s2"></canvas></div><div class="card"><canvas id="s3"></canvas></div></div>
+      <div class="charts"><div class="card"><canvas id="s4"></canvas></div><div class="card"><canvas id="s5"></canvas></div><div class="card"><canvas id="s6"></canvas></div></div>
+      <div class="h2">Weekly figures</div>
+      <div class="wrap"><table id="tSr"></table></div>
+      <div class="note" id="srNote"></div>
     </div>
     <div id="ins-geo" hidden>
       <div id="geoMsg" class="warn" role="status" hidden></div>
@@ -612,7 +622,7 @@ const DIMLAB = {journey:'Journey', activity:'Journey + email activity', cat:'Cat
 const catOf = r => r.Category || String(r.JourneyName||'').slice(0,3);
 const dimVal = (r,dim) => dim==='cat' ? catOf(r) : dim==='type' ? parse(r.JourneyName).type : dim==='product' ? parse(r.JourneyName).product : r.JourneyName;
 const dimShow = (dim,v) => dim==='type' ? lab('type',v) : dim==='product' ? lab('product',v) : v;
-let D = {kpi:[], conv:[], email:[], domain:[], loading:new Set(), linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:0}, charts = [], LOADING = {};
+let D = {kpi:[], conv:[], email:[], domain:[], sender:null, senderErr:'', loading:new Set(), linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:0}, charts = [], LOADING = {};
 const $ = id => document.getElementById(id);
 const NF = new Intl.NumberFormat('fr-BE');
 const PF = new Intl.NumberFormat('fr-BE',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
@@ -744,10 +754,11 @@ function renderTable(id, keyCols, cols, rows, total, opts){
 function cards(id, items, primary){
   const el = $(id), tiered = primary>0 && items.length>primary, sec = items.length-primary, secSpan = sec>0 ? Math.floor(60/sec) : 60;
   el.classList.toggle('tiered', tiered);
-  el.innerHTML = items.map(([v,l,d,c,ttl,sp],i)=>{
+  el.innerHTML = items.map(([v,l,d,c,ttl,sp,go],i)=>{
     const cls = tiered ? (i<primary ? 'card pri' : 'card sec') : 'card', span = tiered ? ` style="grid-column:span ${i<primary ? Math.floor(60/primary) : secSpan}"` : '';
-    return `<div class="${cls}"${span}>${sp||''}<b>${v}</b><span>${esc(l)}</span>${d?`<em class="dl ${c||''}" title="${esc(ttl||'')}">${esc(d)}</em>`:''}</div>`;
+    return `<div class="${cls}"${span}${go?` data-go="${esc(JSON.stringify(go))}" role="link" tabindex="0"`:''}>${sp||''}<b>${v}</b><span>${esc(l)}</span>${d?`<em class="dl ${c||''}" title="${esc(ttl||'')}">${esc(d)}</em>`:''}</div>`;
   }).join('');
+  el.querySelectorAll('[data-go]').forEach(c=>{ c.onclick = ()=>recoGo(JSON.parse(c.dataset.go)); c.onkeydown = e=>{ if (e.key==='Enter' || e.key===' '){ e.preventDefault(); c.click(); } }; });
 }
 const KPI_CARDS = [
   {l:'Sends',        v:t=>t.Sends,                          kind:'vol'},
@@ -792,7 +803,7 @@ function drawCharts(defs, ids){
     const cv = $(ids[i]), fmt = v => d.pct ? fx1(v*100)+' %' : NF.format(v), last = d.labels.length-1;
     cv.setAttribute('role','img');
     cv.setAttribute('aria-label', d.title+'. '+(last>=0 ? d.sets.map(s=>s.l+': '+d.labels.map((l,x)=>l+' '+fmt(s.d[x])).join(', ')).join('; ') : 'No data.'));
-    const two = d.sets.some(s=>s.right), bar = d.type==='bar', tick = v => d.pct ? (v*100).toFixed(0)+' %' : NF.format(v);
+    const two = d.sets.some(s=>s.right), bar = d.type==='bar', mx = Math.max(0, ...d.sets.flatMap(x=>x.d.filter(y=>y!=null))), dec = d.pct ? (mx*100<1 ? 2 : mx*100<10 ? 1 : 0) : 0, tick = v => d.pct ? (v*100).toFixed(dec).replace('.',',')+' %' : NF.format(v);
     let scales;
     if (d.horizontal) scales = {x:{beginAtZero:true,stacked:!!d.stacked,max:d.max,ticks:{callback:tick}}, y:{stacked:!!d.stacked,ticks:{autoSkip:false}}};
     else {
@@ -801,7 +812,7 @@ function drawCharts(defs, ids){
       if (two) scales.y1 = {beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:d.axisR||''},ticks:{callback:tick}};
     }
     const colOf = (s,j) => s.color ? (dark && s.colorD ? s.colorD : s.color) : PAL[j%PAL.length];
-    charts.push(new Chart(cv,{type:d.type||'line',data:{labels:d.labels,datasets:d.sets.map((s,j)=>({label:s.l,data:s.d,borderWidth:bar?0:2.5,tension:.25,pointRadius:4,pointStyle:PTS[j%PTS.length],borderDash:bar?undefined:DASHES[j%DASHES.length],yAxisID:d.horizontal?undefined:(s.right?'y1':'y'),borderColor:colOf(s,j),backgroundColor:colOf(s,j)}))},
+    charts.push(new Chart(cv,{type:d.type||'line',data:{labels:d.labels,datasets:d.sets.map((s,j)=>({label:s.l,data:s.d,borderWidth:bar?0:2.5,tension:.25,pointRadius:s.ref?0:4,pointStyle:PTS[j%PTS.length],borderDash:bar?undefined:(s.ref?[6,4]:DASHES[j%DASHES.length]),yAxisID:d.horizontal?undefined:(s.right?'y1':'y'),borderColor:colOf(s,j),backgroundColor:colOf(s,j)}))},
       options:{indexAxis:d.horizontal?'y':'x',maintainAspectRatio:false,plugins:{title:{display:true,text:d.title},legend:{position:'bottom',labels:{usePointStyle:!bar,boxWidth:10}}},
                scales, interaction:{mode:'index',intersect:false}}}));
   });
@@ -921,6 +932,84 @@ function viewConv(){
     (legacy ? " DASH_Conversions still has the old structure: rerun query 04 (backfill) after adding the new fields (see the README)." : "");
 }
 
+/* ---------- Sender rating : WeeklyStats of the SenderRating solution (account-wide, weeks ending on Saturday) ---------- */
+const SR_PTS = {send:30, compl:30, bounce:20, click:10, open:5, unsub:5};   /* maximum points per indicator */
+const wkIso = v => { const t = String(v||''); let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[1]+'-'+m[2]+'-'+m[3]; m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0') : ''; };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+/* when the data extension holds no score, an estimate with the same maximum points: complaints 0,1 % -> 0,3 %, bounces 2 % -> 5 %, volume against the average, engagement against the average */
+function estScores(w){
+  const c = w.compl==null ? 0 : w.compl, b = w.bounce==null ? 0 : w.bounce;
+  const sc = {compl: SR_PTS.compl*clamp01((0.3-c)/0.2), bounce: SR_PTS.bounce*clamp01((5-b)/3),
+    send: SR_PTS.send*(w.avgSends>0 ? clamp01(w.sends/w.avgSends) : 1), click: SR_PTS.click*(w.avgClick>0 ? clamp01(w.click/w.avgClick) : 1),
+    open: SR_PTS.open*(w.avgOpen>0 ? clamp01(w.open/w.avgOpen) : 1), unsub: SR_PTS.unsub*(w.avgUnsub>0 && w.unsub!=null ? clamp01(1-(w.unsub/w.avgUnsub-1)) : 1)};
+  return {sc, total: Math.round(Object.values(sc).reduce((a,x)=>a+x,0))};
+}
+function normSender(rows, hasScore){
+  const out = rows.map(x=>{
+    const w = {week:wkIso(x.WeekEnding), label:x.DateLabel||'', sends:x.Sends||0, avgSends:x.AvgSends||0, bounces:x.Bounces||0, bounce:x.BouncePct, avgBounce:x.AvgBouncePct, hard:x.HardBouncePct, soft:x.SoftBouncePct, block:x.BlockBouncePct, other:x.OtherBouncePct, unknown:x.UnknownBouncePct,
+      open:x.OpenPct, avgOpen:x.AvgOpenPct, click:x.ClickPct, avgClick:x.AvgClickPct, compl:x.ComplaintPct, avgCompl:x.AvgComplaintPct, unsub:x.UnsubscribePct, avgUnsub:x.AvgUnsubscribePct};
+    const st = hasScore && x.WeeklyScore!=null ? {send:x.SendScore, compl:x.ComplaintScore, bounce:x.BounceScore, click:x.ClickScore, open:x.OpenScore, unsub:x.UnsubscribeScore} : null;
+    if (st){ w.score = x.WeeklyScore; w.sc = st; w.estimated = false; } else { const e = estScores(w); w.score = e.total; w.sc = e.sc; w.estimated = true; }
+    return w;
+  }).filter(w=>w.week).sort((a,b)=>a.week<b.week?-1:1);
+  return out;
+}
+function loadSender(){
+  if (LOADING.sender) return LOADING.sender;
+  LOADING.sender = api('sender').then(j=>{ D.sender = normSender(j.weekly||[], !!j.hasScore); showWarn(j.warnings); })
+    .catch(e=>{ D.sender = []; D.senderErr = e.message; showWarn(['sender: '+e.message]); })
+    .finally(()=>{ delete LOADING.sender; });
+  return LOADING.sender;
+}
+const srRel = (v, p, good) => { if (v==null || p==null || !(p>0)) return ['','']; const x = v/p-1, flat = Math.abs(x)*100<0.05, t = (flat?'= ':x>0?'▲ +':'▼ −')+(flat?'0,0':fx1(Math.abs(x)*100))+' %'; return [t, flat ? '' : ((x>0)===(good==='up') ? 'good' : 'bad')]; };
+function viewSender(){
+  charts.forEach(c=>c.destroy()); charts = [];
+  const msg = $('srMsg');
+  if (D.sender===null){ msg.hidden = false; msg.textContent = 'Loading the Sender rating data…'; cards('srCards',[]); loadSender().then(()=>{ if (S.tab==='ins' && S.sub==='sender') render(); }); return; }
+  if (!D.sender.length){
+    msg.hidden = false; msg.textContent = D.senderErr ? 'Sender rating data could not be loaded: '+D.senderErr : 'No Sender rating data yet: the data extension WeeklyStats of the SenderRating solution is empty or not found (setting sender_weekly_de).';
+    cards('srCards',[]); $('tSr').innerHTML = ''; $('srNote').textContent = ''; return;
+  }
+  msg.hidden = true;
+  const W = D.sender, cur = W[W.length-1], prv = W.length>1 ? W[W.length-2] : null, est = cur.estimated, fx = v => v==null ? '–' : fx2(v)+' %', inProg = cur.week > new Date(D.generatedMs||Date.now()).toISOString().slice(0,10);   /* the week is still running: its volume is not comparable with a full week */
+  const dl = (v, p, g) => srRel(v, p, g);
+  const sd = dl(cur.score, prv&&prv.score, 'up');
+  cards('srCards', [
+    [cur.score+' / 100', (est?'Estimated sender score':'Sender score')+' · week ending '+cur.week, sd[0], sd[1], 'vs the previous week', spark(W.map(w=>w.score)), null],
+    [n(cur.sends), inProg ? 'Sends (week in progress)' : 'Sends', ...(inProg ? ['',''] : dl(cur.sends, prv&&prv.sends, 'up'))],
+    [fx(cur.bounce), 'Bounce rate', ...dl(cur.bounce, prv&&prv.bounce, 'down')],
+    [fx(cur.compl), 'Complaint rate (top domain)', ...dl(cur.compl, prv&&prv.compl, 'down')],
+    [fx(cur.open), 'Open rate', ...dl(cur.open, prv&&prv.open, 'up')],
+    [fx(cur.click), 'Click rate', ...dl(cur.click, prv&&prv.click, 'up')],
+    [fx(cur.unsub), 'Unsubscribe rate', ...dl(cur.unsub, prv&&prv.unsub, 'down')]
+  ], 4);
+  const lb = W.map(w=>w.week.slice(5)), f = k => W.map(w=>w[k]==null ? null : w[k]/100), PAL_C = '#c30045';
+  const comps = [['Send volume','send','#2a7fb8','#6cb8ee'],['Complaints','compl','#c30045','#ff7da3'],['Bounces','bounce','#a86600','#f0b24a'],['Clicks','click','#2f7a1c','#7fd36a'],['Opens','open','#8a97a2','#6b7885'],['Unsubscribes','unsub','#6a3d9a','#b794f4']];
+  drawCharts([
+    {title:(est?'Estimated sender score':'Sender score')+' by week (/100)',type:'bar',stacked:true,labels:lb,sets:comps.map(([l,k,c,cd])=>({l,color:c,colorD:cd,d:W.map(w=>w.sc[k]==null ? 0 : Math.round(w.sc[k]*10)/10)}))},
+    {title:'Complaint rate by week (most complaining domain)',pct:true,labels:lb,sets:[{l:'Complaint %',d:f('compl'),color:PAL_C,colorD:'#ff7da3'},{l:'Average (60 days)',d:f('avgCompl'),color:'#8a97a2',colorD:'#6b7885',ref:true},{l:'Warning 0,1 %',d:W.map(()=>0.001),color:'#a86600',colorD:'#f0b24a',ref:true},{l:'Critical 0,3 %',d:W.map(()=>0.003),color:'#c40026',colorD:'#ff6b85',ref:true}]},
+    {title:'Bounce rate by week',pct:true,labels:lb,sets:[{l:'Bounce %',d:f('bounce'),color:PAL_C,colorD:'#ff7da3'},{l:'Average (60 days)',d:f('avgBounce'),color:'#8a97a2',colorD:'#6b7885',ref:true},{l:'Warning 2 %',d:W.map(()=>0.02),color:'#a86600',colorD:'#f0b24a',ref:true},{l:'Critical 5 %',d:W.map(()=>0.05),color:'#c40026',colorD:'#ff6b85',ref:true}]},
+    {title:'Bounce categories (% of sends)',type:'bar',stacked:true,pct:true,labels:lb,sets:[['Hard','hard','#c40026','#ff6b85'],['Soft','soft','#a86600','#f0b24a'],['Block','block','#6a3d9a','#b794f4'],['Other','other','#2a7fb8','#6cb8ee'],['Unknown','unknown','#8a97a2','#6b7885']].map(([l,k,c,cd])=>({l,color:c,colorD:cd,d:f(k).map(v=>v==null?0:v)}))},
+    {title:'Open, click and unsubscribe rates by week',pct:true,labels:lb,sets:[{l:'Open %',d:f('open')},{l:'Click %',d:f('click')},{l:'Unsubscribe %',d:f('unsub')}]},
+    {title:'Sends by week',labels:lb,sets:[{l:'Sends',d:W.map(w=>inProg && w===cur ? null : w.sends)},{l:'Average',d:W.map(w=>w.avgSends||null),color:'#8a97a2',colorD:'#6b7885',ref:true}]}
+  ], ['s1','s2','s3','s4','s5','s6']);
+  const keyCols = [{k:'name',l:'Week ending',v:a=>a.week,f:a=>esc(a.week)+(a===cur && inProg?' <span class="d">(in progress)</span>':'')}];
+  const cols = [
+    {k:'score',l:est?'Score (est.)':'Score',v:a=>a.score,f:a=>a.score+' / 100'},
+    {k:'sends',l:'Sends',v:a=>a.sends,f:a=>n(a.sends)},
+    {k:'bounce',l:'Bounce %',v:a=>a.bounce??-1,f:a=>fx(a.bounce)},
+    {k:'hard',l:'Hard %',v:a=>a.hard??-1,f:a=>fx(a.hard)},
+    {k:'compl',l:'Complaint %',v:a=>a.compl??-1,f:a=>fx(a.compl),cls:a=>a.compl>=0.3?'bad':''},
+    {k:'open',l:'Open %',v:a=>a.open??-1,f:a=>fx(a.open)},
+    {k:'click',l:'Click %',v:a=>a.click??-1,f:a=>fx(a.click)},
+    {k:'unsub',l:'Unsub %',v:a=>a.unsub??-1,f:a=>fx(a.unsub)}
+  ];
+  W.forEach(w=>{ w.name = w.week; w.month = ''; });
+  renderTable('tSr', keyCols, cols, W, null, {defK:'name'});
+  $('srNote').textContent = 'Source: the data extension WeeklyStats of the SenderRating solution (weeks end on Saturday; the last week is updated at every run of its automation). Sends and bounces cover every send of the account, not only journeys. Opens, clicks and unsubscribes come from a random sample of 5 000 sends per day. Complaints are measured on the domain with the most complaints over 30 days, Gmail excluded (Gmail does not report complaints to Marketing Cloud). Averages cover the previous 60 days. Reference: complaints under 0,1 % and never 0,3 %; bounces under 2 %, 5 % or more risks blocking. '+
+    (est ? 'The score columns are not present in the data extension: the score shown is an estimate with the same maximum points (volume 30, complaints 30, bounces 20, clicks 10, opens 5, unsubscribes 5), not the official score.' : 'The score and its six components are the ones stored by the solution (maximum: volume 30, complaints 30, bounces 20, clicks 10, opens 5, unsubscribes 5).');
+}
+
 /* ---------- Highlights : last 30 days, MKT campaigns sent, what needs attention ---------- */
 let HLCTX = [];
 const addDays = (d, k) => { const t = new Date(d+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()+k); return t.toISOString().slice(0,10); };
@@ -928,11 +1017,12 @@ const median = a => { const v = a.filter(x=>x!=null).sort((x,y)=>x-y), m = v.len
 function viewHl(){
   charts.forEach(c=>c.destroy()); charts = [];
   if (D.aud===null && !D.audErr) loadAudience().then(()=>{ if (S.tab==='hl') render(); });
+  if (D.sender===null) loadSender().then(()=>{ if (S.tab==='hl') render(); });
   const msg = $('hlMsg'), dl = D.daily;
   HLCTX = [];
   if (!dl.length){
     msg.hidden = false; msg.textContent = D.loading.has('daily') ? 'Loading the last 30 days…' : 'No daily data yet (DASH_Journey_KPI_Daily): create the data extension and run query 28 (see the README).';
-    cards('hlCards', []); $('tHl').innerHTML = ''; $('hlCampTitle').textContent = 'Marketing campaigns sent in the last 30 days';
+    cards('hlCards', D.sender && D.sender.length ? [(c=>[c.score+' / 100', (c.estimated?'Estimated sender score':'Sender score')+' (week ending '+c.week.slice(5)+')', '', '', '', '', {tab:'ins', sub:'sender'}])(D.sender[D.sender.length-1])] : []); $('tHl').innerHTML = ''; $('hlCampTitle').textContent = 'Marketing campaigns sent in the last 30 days';
   } else {
     msg.hidden = true;
     const end = dl.reduce((m,r)=>r.SendDay>m?r.SendDay:m,''), start = addDays(end,-29), pS = addDays(end,-59), pE = addDays(end,-30);
@@ -941,7 +1031,9 @@ function viewHl(){
     const tot = group(cur, r=>['','']) [0] || ZERO(), ptot = prv.length ? group(prv, r=>['','']) [0] : null;
     const series = group(cur, r=>['',r.SendDay]).sort((a,b)=>a.month<b.month?-1:1);
     const all = kpiCards(tot, ptot, {from:pS,to:pE}, series.length>=3 ? series : null), pick = l => all.find(x=>x[1]===l);
-    cards('hlCards', ['Sends','Delivery rate','Open rate','CTR (unique)','Bounce rate','Unsub rate','Complaint rate'].map(pick).filter(Boolean), 4);
+    const hlItems = ['Sends','Delivery rate','Open rate','CTR (unique)','Bounce rate','Unsub rate','Complaint rate'].map(pick).filter(Boolean);
+    if (D.sender && D.sender.length){ const sw = D.sender, c = sw[sw.length-1], p = sw.length>1 ? sw[sw.length-2] : null, d = srRel(c.score, p&&p.score, 'up'); hlItems.push([c.score+' / 100', (c.estimated?'Estimated sender score':'Sender score')+' (week ending '+c.week.slice(5)+')', d[0], d[1], 'vs the previous week', spark(sw.map(w=>w.score)), {tab:'ins', sub:'sender'}]); }
+    cards('hlCards', hlItems, 4);
     /* marketing campaigns that sent something in the window, with a simple status against similar campaigns */
     const mk = group(cur.filter(r=>/^MKT_/.test(r.JourneyName)), r=>[r.JourneyName,'']).filter(a=>a.Sends>0);
     const minS = RECO.minSends||1000, gap = (RECO.gapPt||10)/100, orate = a => deliv(a) ? a.Opens/deliv(a) : null;
@@ -1090,6 +1182,14 @@ function recoRules(){
     if (last!==best && last.e/last.s<=best.e/best.s*(1-gap)) F('medium','Audience','Engagement falls after '+best.k+' marketing emails in 3 months',fx1(last.e/last.s*100)+' % of subscribers receiving '+last.k+' emails open or click, against '+fx1(best.e/best.s*100)+' % for '+best.k+' emails ('+n(last.s)+' and '+n(best.s)+' subscribers).','Consider a frequency cap around '+best.k+' emails per quarter for subscribers who stop engaging.',{tab:'ins',sub:'aud'},last.s);
     else F('info','Audience','Engagement holds up to '+last.k+' marketing emails in 3 months',fx1(last.e/last.s*100)+' % of the subscribers receiving '+last.k+' emails open or click, against '+fx1(best.e/best.s*100)+' % at the best level ('+best.k+').','There is no sign of fatigue in the data: frequency is not the main lever for now.',{tab:'ins',sub:'aud'},last.s);
   });
+  run('Sender rating (account-wide)','Deliverability',()=>{
+    if (D.sender===null) return D.senderErr ? 'sender data could not be loaded' : 'sender data is still loading';
+    const W = D.sender; if (!W.length) return 'no Sender rating data yet (WeeklyStats)';
+    const w = W.slice().reverse().find(x=>x.sends>=minS) || W[W.length-1], i = W.indexOf(w), p = i>0 ? W[i-1] : null, go = {tab:'ins',sub:'sender'}, lbl = 'week ending '+w.week;
+    if (w.compl!=null && w.compl>=0.1) F(w.compl>=0.3?'high':'medium','Deliverability','Sender rating: complaint rate '+fx2(w.compl)+' % on the most complaining domain',fx2(w.compl)+' % in the '+lbl+' (average over 60 days '+(w.avgCompl==null?'n/a':fx2(w.avgCompl)+' %')+'). '+REF_COMPL,'Look at who receives the sends of that domain (consent, relevance, frequency) and make the unsubscribe link easy to find.',go,w.sends);
+    if (w.bounce!=null && w.bounce>=2) F(w.bounce>=5?'high':'medium','Deliverability','Sender rating: account-wide bounce rate '+fx2(w.bounce)+' %',fx2(w.bounce)+' % of all sends in the '+lbl+' (hard '+fx2(w.hard||0)+' %). Above 2 % mail is prone to deferrals; 5 % or more is likely to trigger blocks.','Remove the addresses that bounce and check where the bounces come from (hard, soft, block).',go,w.sends);
+    if (p && p.score>0 && (p.score-w.score)/p.score>=gap) F('medium','Deliverability','Sender score down '+fx1((p.score-w.score)/p.score*100)+' %',(w.estimated?'Estimated score ':'Score ')+w.score+' / 100 in the '+lbl+' against '+p.score+' the week before.','Open the Sender rating view to see which indicator lost points.',go,w.sends);
+  });
   run('Publication lists','Audience',()=>{
     if (A===null) return D.audErr ? 'subscriber data could not be loaded' : 'subscriber data is still loading';
     const L = A.lists; if (!L || !L.snap.length) return 'no publication list data yet (DASH_PubList_Snapshot)';
@@ -1117,6 +1217,7 @@ const group2 = (rows, keyFn) => { const m = new Map(); for (const r of rows){ co
 function recoGo(g){ if (g.j!==undefined) S.j = g.j; if (g.sub) S.sub = g.sub; if (g.seg) S.seg = g.seg; if (g.gc) S.gc = g.gc; if (g.q!==undefined){ S.q = g.q; $('fQ').value = g.q; } selectTab(g.tab); window.scrollTo(0,0); }
 function viewReco(){
   if (D.aud===null && !D.audErr) loadAudience().then(()=>{ if (S.tab==='reco') render(); });
+  if (D.sender===null) loadSender().then(()=>{ if (S.tab==='reco') render(); });
   charts.forEach(c=>c.destroy()); charts = [];
   const res = recoRules(), msg = $('recoMsg'), cat = RECO_CATS_OK(S.rc) ? S.rc : 'all';
   msg.hidden = !(D.aud===null && !D.audErr); msg.textContent = 'Subscriber and list checks are loading…';
@@ -1344,12 +1445,13 @@ function viewInsDeliv(){
 
 /* ---------- Insights : sous-vues ---------- */
 function viewIns(){
-  $('ins-deliv').hidden = S.sub!=='deliv'; $('ins-aud').hidden = S.sub!=='aud'; $('ins-geo').hidden = S.sub!=='geo'; $('ins-lists').hidden = S.sub!=='lists'; $('winBar').hidden = S.sub!=='aud'; $('segBar').hidden = S.sub==='deliv' || S.sub==='lists';   /* the geography is not tied to a look-back window */
+  $('ins-deliv').hidden = S.sub!=='deliv'; $('ins-aud').hidden = S.sub!=='aud'; $('ins-geo').hidden = S.sub!=='geo'; $('ins-lists').hidden = S.sub!=='lists'; $('ins-sender').hidden = S.sub!=='sender'; $('winBar').hidden = S.sub!=='aud'; $('segBar').hidden = S.sub==='deliv' || S.sub==='lists' || S.sub==='sender';   /* the geography is not tied to a look-back window */
   document.querySelectorAll('[data-sub]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.sub===S.sub));
   document.querySelectorAll('[data-win]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.win===S.win));
   document.querySelectorAll('[data-seg]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.seg===S.seg));
   document.querySelectorAll('[data-gc]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.gc===S.gc));
   if (S.sub==='deliv') return viewInsDeliv();
+  if (S.sub==='sender') return viewSender();
   const msg = $(S.sub==='aud' ? 'audMsg' : S.sub==='lists' ? 'plMsg' : 'geoMsg');
   if (D.audErr){
     msg.hidden = false; msg.innerHTML = 'Subscriber data could not be loaded: '+esc(D.audErr)+' <button type="button" class="btn2" id="bAudRetry">Retry</button>';
@@ -1626,7 +1728,7 @@ function loadHash(){
   for (const k in HSEL){ const v=p.get(k), el=$(HSEL[k]); if (v!==null && [...el.options].some(o=>o.value===v)){ S[k]=v; el.value=v; } }
   applyPeriod();
   if (p.get('q')){ S.q=p.get('q'); $('fQ').value=S.q; }
-  for (const [k,vals] of [['sub',['deliv','aud','lists','geo']],['win',['3','6','12']],['seg',['all','yes','no']],['gc',['n','pc']],['rc',['all','Deliverability','Performance','Leads','Audience']]]) if (vals.includes(p.get(k))) S[k]=p.get(k);
+  for (const [k,vals] of [['sub',['deliv','sender','aud','lists','geo']],['win',['3','6','12']],['seg',['all','yes','no']],['gc',['n','pc']],['rc',['all','Deliverability','Performance','Leads','Audience']]]) if (vals.includes(p.get(k))) S[k]=p.get(k);
   S.compact = p.get('compact')!=='0';
 }
 function selectTab(t, focus){
@@ -1806,7 +1908,7 @@ async function load(){
   try{
     const j = await api('');
     JORIG.clear(); for (const k of ['kpi','conv','email']) if (Array.isArray(j[k])) remapRows(j[k], jmFields[k]);
-    D = {kpi:j.kpi||[], conv:j.conv||[], email:j.email||[], domain:j.domain||[], loading:new Set(['conv','email','domain','daily'].filter(x=>!Array.isArray(j[x]))), daily:[], linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:j.generatedMs||0};
+    D = {kpi:j.kpi||[], conv:j.conv||[], email:j.email||[], domain:j.domain||[], loading:new Set(['conv','email','domain','daily'].filter(x=>!Array.isArray(j[x]))), daily:[], sender:null, senderErr:'', linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:j.generatedMs||0};
     LOADING = {}; $('warn').hidden = true;
     $('gen').textContent = 'Data as of '+(j.generatedMs ? new Intl.DateTimeFormat('fr-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels',timeZoneName:'short'}).format(new Date(j.generatedMs)) : '–')+' · months in CET/CEST';
     showWarn(j.warnings);

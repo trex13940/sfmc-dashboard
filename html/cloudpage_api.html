@@ -124,6 +124,10 @@ function numFields(rows, fields) {
   for (var i = 0; i < rows.length; i++) { for (var j = 0; j < fields.length; j++) { rows[i][fields[j]] = num(rows[i][fields[j]]); } }
   return rows;
 }
+function floatFields(rows, fields) {
+  for (var i = 0; i < rows.length; i++) { for (var j = 0; j < fields.length; j++) { var v = rows[i][fields[j]]; if (v === undefined) { continue; } var x = parseFloat(String(v).replace(",", ".")); rows[i][fields[j]] = isNaN(x) ? null : x; } }
+  return rows;
+}
 var warnings = [];
 /* ---- Liens : lecture rapide par journey et par mois (LookupRows = requête SQL directe, bien plus rapide que le SOAP) ---- */
 var LINK_DE_NAME = cfgv("link_de_name", "DASH_Link_Monthly");   /* NOM de la DE (LookupRows) - DASH_Config : link_de_name */
@@ -234,6 +238,17 @@ try {
     var dly = optional("DASH_Journey_KPI_Daily", ["JourneyName","SendDay","Category","Sends","Bounces","HardBounces","Opens","UniqueClicks","Unsubscribes","Complaints"],
                        ["Sends","Bounces","HardBounces","Opens","UniqueClicks","Unsubscribes","Complaints"], "DASH_Journey_KPI_Daily");
     Write(Stringify({ part: "daily", daily: dly, warnings: warnings }));
+  } else if (part === "sender") {
+    /* Sender rating : DE WeeklyStats de la solution SenderRating (une ligne par semaine, ~9 semaines). Les champs de score sont ecrits par la solution : repli sur les colonnes de base s ils n existent pas. */
+    var swKey = cfgv("sender_weekly_de", "WeeklyStats");
+    var swBase = ["WeekEnding","DateLabel","Sends","AvgSends","Bounces","BouncePct","AvgBouncePct","HardBouncePct","AvgHardBouncePct","SoftBouncePct","AvgSoftBouncePct","BlockBouncePct","AvgBlockBouncePct","OtherBouncePct","AvgOtherBouncePct","UnknownBouncePct","AvgUnknownBouncePct","OpenPct","AvgOpenPct","ClickPct","AvgClickPct","ComplaintPct","AvgComplaintPct","UnsubscribePct","AvgUnsubscribePct"];
+    var swScore = ["WeeklyScore","SendScore","ComplaintScore","BounceScore","ClickScore","OpenScore","UnsubscribeScore"];
+    var weekly = [], hasScore = true;
+    try { weekly = fetchAll(swKey, swBase.concat(swScore)); } catch (eSw) { weekly = []; }
+    if (!weekly.length) { hasScore = false; weekly = optional(swKey, swBase, [], "WeeklyStats"); }
+    numFields(weekly, ["Sends","AvgSends","Bounces"]);
+    floatFields(weekly, swBase.slice(5).concat(hasScore ? swScore : []));
+    Write(Stringify({ part: "sender", weekly: weekly, hasScore: hasScore, warnings: warnings }));
   } else if (part === "sms") {
     var sms = optional("DASH_SMS_Monthly", ["JourneyName","Month","AssetName","Sent","Messages","UniqueRecipients","Delivered","Bounced"], ["Sent","Messages","UniqueRecipients","Delivered","Bounced"], "DASH_SMS_Monthly");
     Write(Stringify({ part: "sms", sms: sms, warnings: warnings }));

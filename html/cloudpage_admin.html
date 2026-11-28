@@ -294,7 +294,7 @@ function matchList(list, ipRaw) {
   return false;
 }
 var CFG_RULES = {
-  product_map_de: { t: "name" }, product_map_name: { t: "name" }, journey_map_de: { t: "name" }, journey_map_name: { t: "name" },
+  product_map_de: { t: "name" }, product_map_name: { t: "name" }, journey_map_de: { t: "name" }, sender_weekly_de: { t: "name" }, journey_map_name: { t: "name" },
   api_url: { t: "url" }, ip_de_key: { t: "name" }, ip_de_name: { t: "name" }, link_de_name: { t: "name" }, link_de_key: { t: "name" },
   audience_dist_de: { t: "name" }, contact_geo_de: { t: "name" }, publist_snapshot_de: { t: "name" }, publist_monthly_de: { t: "name" }, admin_log_de: { t: "name" },
   link_budget_ms: { t: "int", min: 1000, max: 25000 }, alert_drop_pct: { t: "int", min: 1, max: 100 },
@@ -697,6 +697,7 @@ const SCHEMA = [
   {k:'contact_geo_de', l:'Contact geography DE',   d:'Customer Key of the contact geography data extension.', def:'DASH_Contact_Geo'},
   {k:'publist_snapshot_de',l:'Publication lists - snapshot DE', d:'Customer Key of the publication lists snapshot data extension.', def:'DASH_PubList_Snapshot'},
   {k:'publist_monthly_de', l:'Publication lists - monthly DE',  d:'Customer Key of the monthly joins / unsubscribes data extension.', def:'DASH_PubList_Monthly'},
+  {k:'sender_weekly_de', l:'Sender rating - WeeklyStats DE', d:'Customer Key of the WeeklyStats data extension of the SenderRating solution.', def:'WeeklyStats'},
   {k:'journey_map_de', l:'Journey mapping DE - key', d:'Customer Key of the journey mapping data extension (journey name and friendly name).', def:'DASH_Journey_Map'},
   {k:'journey_map_name',l:'Journey mapping DE - name', d:'Name of that data extension.', def:'= key'},
   {k:'product_map_de', l:'Product mapping DE - key', d:'Customer Key of the product mapping data extension.', def:'DASH_Product_Map'},
@@ -706,7 +707,7 @@ const SCHEMA = [
 const GROUPS = [
   {id:'keys', t:'Access keys', items:['token','admin_token']},
   {id:'dash', t:'Dashboard settings', items:['api_url','alert_drop_pct','alert_min_sends','alert_min_days','reco_min_sends','reco_min_leads','reco_gap_pt','asset_strip_extra']},
-  {id:'de',   t:'Data extension names (advanced)', items:['ip_de_key','ip_de_name','link_de_name','link_de_key','link_budget_ms','audience_dist_de','contact_geo_de','publist_snapshot_de','publist_monthly_de','product_map_de','product_map_name','journey_map_de','journey_map_name','admin_log_de']}
+  {id:'de',   t:'Data extension names (advanced)', items:['ip_de_key','ip_de_name','link_de_name','link_de_key','link_budget_ms','audience_dist_de','contact_geo_de','publist_snapshot_de','publist_monthly_de','product_map_de','product_map_name','journey_map_de','journey_map_name','sender_weekly_de','admin_log_de']}
 ];
 const TABS = ['cfg','ip','lab','link','jn','prod'];
 const maskIp = v => { const s = String(v||''), m = s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(\/\d+)?$/); if (m) return 'xxx.xxx.'+m[3]+'.'+m[4]+(m[5]||''); const g = s.split(':'); return g.length>2 ? 'xxxx:xxxx:...:'+g[g.length-1] : s; };
