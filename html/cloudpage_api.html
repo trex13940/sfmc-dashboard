@@ -3,15 +3,31 @@ Platform.Load("core", "1.1.1");
 Platform.Response.SetResponseHeader("Content-Type", "application/json; charset=utf-8");
 Platform.Response.SetResponseHeader("Cache-Control", "no-store");
 
-/* Lit une DE entière avec pagination WSProxy (pas de limite des 2500 lignes) */
-function fetchAll(deKey, cols, filter) {
-  var prox = new Script.Util.WSProxy(), out = [];
+/* Lit une DE entiere avec pagination WSProxy (pas de limite des 2500 lignes).
+   nums / floats : conversion faite pendant la lecture (une seule passe). fetchStatus : statut de la 1re reponse
+   ("OK" = requete valide, meme vide ; sert a ne pas relire une DE vide avec les colonnes de base). */
+var fetchStatus = "";
+function toMap(nums, floats) {
+  var t = {}, i;
+  if (nums) for (i = 0; i < nums.length; i++) { t[nums[i]] = 1; }
+  if (floats) for (i = 0; i < floats.length; i++) { t[floats[i]] = 2; }
+  return t;
+}
+function fetchAll(deKey, cols, filter, nums, floats) {
+  var prox = new Script.Util.WSProxy(), out = [], t = toMap(nums, floats), first = true;
   var obj = "DataExtensionObject[" + deKey + "]";
   var r = filter ? prox.retrieve(obj, cols, filter) : prox.retrieve(obj, cols);
   while (r && r.Results) {
-    for (var i = 0; i < r.Results.length; i++) {
-      var o = {}, p = r.Results[i].Properties;
-      for (var j = 0; j < p.length; j++) { o[p[j].Name] = p[j].Value; }
+    if (first) { fetchStatus = String(r.Status || ""); first = false; }
+    var res = r.Results, n = res.length;
+    for (var i = 0; i < n; i++) {
+      var o = {}, p = res[i].Properties, m = p.length;
+      for (var j = 0; j < m; j++) {
+        var nm = p[j].Name, v = p[j].Value, ty = t[nm];
+        if (ty === 1) { v = parseInt(v, 10); if (isNaN(v)) v = 0; }
+        else if (ty === 2) { if (v !== undefined) { v = parseFloat(String(v).replace(",", ".")); if (isNaN(v)) v = null; } }
+        o[nm] = v;
+      }
       out.push(o);
     }
     if (r.HasMoreRows) { r = prox.getNextBatch(obj, r.RequestID); } else { break; }
@@ -23,6 +39,8 @@ function fetchAll(deKey, cols, filter) {
    (voir le README) ; une ligne absente = valeur par defaut. */
 var CFG_DE_KEY = "DASH_Config", CFG_DE_NAME = "DASH_Config";
 var CFG = {}, cfgDiag = "";
+/* seules les cles lues par ce fichier sont conservees */
+var CFG_WANT = { "token":1, "ip_de_key":1, "ip_de_name":1, "link_de_name":1, "link_de_key":1, "link_budget_ms":1, "audience_dist_de":1, "contact_geo_de":1, "publist_snapshot_de":1, "publist_monthly_de":1, "sender_weekly_de":1 };
 function trim(s) { return String(s === null || s === undefined ? "" : s).replace(/^\s+|\s+$/g, ""); }
 function loadConfig() {
   var n = 0;
@@ -32,13 +50,14 @@ function loadConfig() {
     while (r && r.Results) {
       for (var i = 0; i < r.Results.length; i++) {
         var p = r.Results[i].Properties, k = "", v = "";
-        for (var j = 0; j < p.length; j++) { if (p[j].Name === "ConfigKey") k = trim(p[j].Value); else if (p[j].Name === "Value") v = trim(p[j].Value); }
-        if (k) { CFG[k.toLowerCase()] = v; n++; }
+        for (var j = 0; j < p.length; j++) { if (p[j].Name === "ConfigKey") k = trim(p[j].Value).toLowerCase(); else if (p[j].Name === "Value") v = p[j].Value; }
+        if (k) { n++; if (CFG_WANT[k] === 1) CFG[k] = trim(v); }
       }
       if (r.HasMoreRows) { r = prox.getNextBatch(obj, r.RequestID); } else { break; }
     }
     if (!n) cfgDiag += "WSProxy: 0 rows; ";
   } catch (e1) { cfgDiag += "WSProxy error: " + e1 + "; "; }
+  /* repli Lookup seulement si le token n a pas ete lu */
   if (!CFG.token) {
     try { var t = trim(Platform.Function.Lookup(CFG_DE_NAME, "Value", "ConfigKey", "token")); if (t) CFG.token = t; } catch (e2) { cfgDiag += "Lookup error: " + e2 + "; "; }
   }
@@ -67,42 +86,17 @@ function ipToNum(ip) {
   }
   return n;
 }
-/* Lit les lignes de la DE : 3 méthodes (clé via Core, clé via WSProxy, nom via Lookup) ; champ IP insensible à la casse */
 function note(m) { ipDiag += (ipDiag ? " | " : "") + m; }
-function loadAllowlist() {
-  var rows = null;
-  try { rows = DataExtension.Init(IP_DE_KEY).Rows.Retrieve(); note("Core(key)=" + (rows ? rows.length : 0)); } catch (e1) { note("Core(key) error: " + e1); }
-  if (!rows || !rows.length) {
-    try {
-      var prox = new Script.Util.WSProxy(), obj = "DataExtensionObject[" + IP_DE_KEY + "]";
-      var r = prox.retrieve(obj, ["IPAddress"]), tmp = [];
-      while (r && r.Results) {
-        for (var i = 0; i < r.Results.length; i++) { var o = {}, p = r.Results[i].Properties; for (var j = 0; j < p.length; j++) { o[p[j].Name] = p[j].Value; } tmp.push(o); }
-        if (r.HasMoreRows) { r = prox.getNextBatch(obj, r.RequestID); } else { break; }
-      }
-      note("WSProxy(key)=" + tmp.length + (r && r.Status && !tmp.length ? " status:" + r.Status : ""));
-      if (tmp.length) rows = tmp;
-    } catch (e2) { note("WSProxy(key) error: " + e2); }
-  }
-  if (!rows || !rows.length) {
-    try { var all = Platform.Function.LookupOrderedRows(IP_DE_NAME, 0, "IPAddress asc"); note("Lookup(name)=" + (all ? all.length : 0)); if (all && all.length) rows = all; } catch (e3) { note("Lookup(name) error: " + e3); }
-  }
-  var out = [];
-  if (rows) for (var n = 0; n < rows.length; n++) {
+/* true des qu une ligne correspond (arret anticipe, aucun tableau intermediaire) ; champ IP insensible a la casse */
+function rowsMatch(rows, ip, ipN) {
+  var cnt = 0;
+  for (var n = 0; n < rows.length; n++) {
     var rw = rows[n], v = null;
-    for (var k in rw) { if (String(k).toLowerCase().replace(/[^a-z]/g, "") === "ipaddress") { v = rw[k]; break; } }
-    if (v !== null) out.push(trim(v).toLowerCase());
-  }
-  note("entries=" + out.length);
-  return out;
-}
-function isIpAllowed(ip) {
-  ip = cleanIp(ip);
-  if (!ip) return false;
-  var list = loadAllowlist();
-  var ipN = ipToNum(ip);
-  for (var i = 0; i < list.length; i++) {
-    var e = list[i];
+    if (rw.IPAddress !== undefined) { v = rw.IPAddress; }
+    else { for (var k in rw) { if (String(k).toLowerCase().replace(/[^a-z]/g, "") === "ipaddress") { v = rw[k]; break; } } }
+    if (v === null) continue;
+    cnt++;
+    var e = trim(v).toLowerCase();
     if (!e || e.charAt(0) === "#") continue;
     if (e === ip) return true;
     var s = e.indexOf("/");
@@ -113,6 +107,25 @@ function isIpAllowed(ip) {
       if (ipN >= start && ipN < start + size) return true;
     }
   }
+  note("entries=" + cnt);
+  return false;
+}
+/* Methodes de lecture essayees seulement si la precedente ne renvoie aucune ligne : Core (cle), WSProxy (cle), Lookup (nom). Echec = refus. */
+function isIpAllowed(ip) {
+  ip = cleanIp(ip);
+  if (!ip) return false;
+  var ipN = ipToNum(ip), rows = null;
+  try { rows = DataExtension.Init(IP_DE_KEY).Rows.Retrieve(); note("Core(key)=" + (rows ? rows.length : 0)); } catch (e1) { note("Core(key) error: " + e1); }
+  if (rows && rows.length) return rowsMatch(rows, ip, ipN);
+  try {
+    rows = fetchAll(IP_DE_KEY, ["IPAddress"]);
+    note("WSProxy(key)=" + rows.length);
+    if (rows.length) return rowsMatch(rows, ip, ipN);
+  } catch (e2) { note("WSProxy(key) error: " + e2); }
+  try {
+    rows = Platform.Function.LookupOrderedRows(IP_DE_NAME, 0, "IPAddress asc"); note("Lookup(name)=" + (rows ? rows.length : 0));
+    if (rows && rows.length) return rowsMatch(rows, ip, ipN);
+  } catch (e3) { note("Lookup(name) error: " + e3); }
   return false;
 }
 var clientIp = "", ipOk = false;
@@ -120,14 +133,6 @@ try { clientIp = Platform.Request.ClientIP; ipOk = isIpAllowed(clientIp); } catc
 
 function num(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
 
-function numFields(rows, fields) {
-  for (var i = 0; i < rows.length; i++) { for (var j = 0; j < fields.length; j++) { rows[i][fields[j]] = num(rows[i][fields[j]]); } }
-  return rows;
-}
-function floatFields(rows, fields) {
-  for (var i = 0; i < rows.length; i++) { for (var j = 0; j < fields.length; j++) { var v = rows[i][fields[j]]; if (v === undefined) { continue; } var x = parseFloat(String(v).replace(",", ".")); rows[i][fields[j]] = isNaN(x) ? null : x; } }
-  return rows;
-}
 var warnings = [];
 /* ---- Liens : lecture rapide par journey et par mois (LookupRows = requête SQL directe, bien plus rapide que le SOAP) ---- */
 var LINK_DE_NAME = cfgv("link_de_name", "DASH_Link_Monthly");   /* NOM de la DE (LookupRows) - DASH_Config : link_de_name */
@@ -141,13 +146,13 @@ function monthsBetween(mFrom, mTo) {
   while ((y < ty || (y === ty && m <= tm)) && out.length < 24) { out.push(y + "-" + (m < 10 ? "0" + m : "" + m)); m++; if (m > 12) { m = 1; y++; } }
   return out;
 }
-var lkStep = "start";
+var lkStep = "start", LINK_NUMS = ["UniqueClicks","TotalClicks"];
 function fetchLinks(jn, mFrom, mTo) {
   lkStep = "months";
   var months = monthsBetween(mFrom, mTo), out = [], t0 = new Date().getTime(), skipped = [], full = [];
   var cols = ["JourneyName","Month","EmailName","LinkName","LinkContent","UniqueClicks","TotalClicks"];
   if (!months.length) {   /* pas de période : repli sur toute la journey */
-    return numFields(fetchAll(LINK_DE_KEY, cols, { Property: "JourneyName", SimpleOperator: "equals", Value: jn }), ["UniqueClicks","TotalClicks"]);
+    return fetchAll(LINK_DE_KEY, cols, { Property: "JourneyName", SimpleOperator: "equals", Value: jn }, LINK_NUMS);
   }
   try {
     for (var i = months.length - 1; i >= 0; i--) {   /* mois les plus récents d abord */
@@ -156,7 +161,8 @@ function fetchLinks(jn, mFrom, mTo) {
       var rows = Platform.Function.LookupRows(LINK_DE_NAME, ["JourneyName", "Month"], [jn, months[i]]);
       if (rows) {
         for (var r = 0; r < rows.length; r++) {
-          var o = {}; for (var c = 0; c < cols.length; c++) { o[cols[c]] = rows[r][cols[c]]; }
+          var o = {}, rr = rows[r]; for (var c = 0; c < cols.length; c++) { o[cols[c]] = rr[cols[c]]; }
+          o.UniqueClicks = num(o.UniqueClicks); o.TotalClicks = num(o.TotalClicks);
           out.push(o);
         }
         if (rows.length >= 2000) full.push(months[i]);
@@ -164,17 +170,30 @@ function fetchLinks(jn, mFrom, mTo) {
     }
   } catch (eLk) {
     warnings.push("DASH_Link_Monthly (LookupRows): " + String(eLk.message || eLk) + " - repli sur WSProxy");
-    out = fetchAll(LINK_DE_KEY, cols, { Property: "JourneyName", SimpleOperator: "equals", Value: jn });
+    out = fetchAll(LINK_DE_KEY, cols, { Property: "JourneyName", SimpleOperator: "equals", Value: jn }, LINK_NUMS);
     skipped = []; full = [];
   }
   lkStep = "result";
   if (skipped.length) warnings.push("links partial: months not loaded in time: " + skipped.join(", "));
   if (full.length) warnings.push("links truncated at 2000 rows for: " + full.join(", "));
-  return numFields(out, ["UniqueClicks","TotalClicks"]);
+  return out;
 }
-function optional(deKey, cols, nums, label, filter) {
-  try { return numFields(fetchAll(deKey, cols, filter), nums); }
+function optional(deKey, cols, nums, label, filter, floats) {
+  try { return fetchAll(deKey, cols, filter, nums, floats); }
   catch (eOpt) { warnings.push(label + ": " + String(eOpt.message || eOpt)); return []; }
+}
+/* Colonnes recentes (extra) d abord ; repli sur les colonnes de base si la lecture echoue ou si elle est vide SANS statut OK
+   (colonne inconnue). Une DE vide mais valide n est donc pas relue. strict : l erreur du repli remonte (pas de warning). */
+var extOk = true;
+function fetchExt(deKey, base, extra, filter, nums, floats, label, strict) {
+  var rows = [];
+  extOk = true;
+  try { rows = fetchAll(deKey, base.concat(extra), filter, nums, floats); } catch (eE) { rows = []; fetchStatus = ""; }
+  if (!rows.length) {   /* vide : colonne inconnue possible (le statut OK n est pas fiable pour le distinguer), on relit avec les colonnes de base */
+    extOk = false;
+    rows = strict ? fetchAll(deKey, base, filter, nums, floats) : optional(deKey, base, nums, label, filter, floats);
+  }
+  return rows;
 }
 
 try {
@@ -217,10 +236,8 @@ try {
   } else if (part === "conv") {
     var convBase = ["LeadId","JourneyName","Category","SendMonth","SendDate","LeadCreatedDate","LeadStatus","IsConverted","DaysToLead","Opened","Clicked","Product","LeadProduct","EmailName"];
     var conv = [], cm = trim(Platform.Request.GetQueryStringParameter("m")), cd = trim(Platform.Request.GetQueryStringParameter("d")), cflt = cd ? { Property: "SendDate", SimpleOperator: "equals", Value: cd } : (cm ? { Property: "SendMonth", SimpleOperator: "equals", Value: cm } : null);   /* &m=yyyy-mm : un mois par requete ; &d=yyyy-mm-dd : un jour (mois trop volumineux) - la DE entiere depasse la limite de temps */
-    try { conv = numFields(fetchAll("DASH_Conversions", convBase.concat(["OriginKind","ConvJourney","ConvEmailName","ConvSendMonth"]), cflt), ["IsConverted","DaysToLead","Opened","Clicked"]); } catch (eConv) { conv = []; }
-    if (!conv.length) {   /* empty, or a DE created before the lead-first attribution (the new fields do not exist yet): read the original fields */
-      conv = optional("DASH_Conversions", convBase, ["IsConverted","DaysToLead","Opened","Clicked"], "DASH_Conversions", cflt);
-    }
+    /* repli sur les champs d origine si la DE precede l attribution lead-first (nouveaux champs absents) */
+    conv = fetchExt("DASH_Conversions", convBase, ["OriginKind","ConvJourney","ConvEmailName","ConvSendMonth"], cflt, ["IsConverted","DaysToLead","Opened","Clicked"], null, "DASH_Conversions", false);
     Write(Stringify({ part: "conv", m: cm, d: cd, conv: conv, warnings: warnings }));
   } else if (part === "email") {
     var email = optional("DASH_Email_KPI_Monthly",
@@ -228,10 +245,7 @@ try {
       ["Sends","Bounces","Opens","UniqueClicks","Unsubscribes","Complaints"], "DASH_Email_KPI_Monthly");
     Write(Stringify({ part: "email", email: email, warnings: warnings }));
   } else if (part === "domain") {
-    var domBase = ["Domain","Month","Sends","Bounces","Complaints"], domain = [], domHard = true;
-    try { domain = fetchAll("DASH_Domain_Monthly", domBase.concat(["HardBounces"])); } catch (eDom) { domain = []; }
-    if (!domain.length) { domHard = false; domain = optional("DASH_Domain_Monthly", domBase, ["Sends","Bounces","Complaints"], "DASH_Domain_Monthly"); }
-    else { numFields(domain, ["Sends","Bounces","Complaints","HardBounces"]); }
+    var domain = fetchExt("DASH_Domain_Monthly", ["Domain","Month","Sends","Bounces","Complaints"], ["HardBounces"], null, ["Sends","Bounces","Complaints","HardBounces"], null, "DASH_Domain_Monthly", false);
     Write(Stringify({ part: "domain", domain: domain, warnings: warnings }));
   } else if (part === "daily") {
     /* last ~45 complete days per journey (DASH_Journey_KPI_Daily, query 28) : Highlights */
@@ -243,11 +257,8 @@ try {
     var swKey = cfgv("sender_weekly_de", "WeeklyStats");
     var swBase = ["WeekEnding","DateLabel","Sends","AvgSends","Bounces","BouncePct","AvgBouncePct","HardBouncePct","AvgHardBouncePct","SoftBouncePct","AvgSoftBouncePct","BlockBouncePct","AvgBlockBouncePct","OtherBouncePct","AvgOtherBouncePct","UnknownBouncePct","AvgUnknownBouncePct","OpenPct","AvgOpenPct","ClickPct","AvgClickPct","ComplaintPct","AvgComplaintPct","UnsubscribePct","AvgUnsubscribePct"];
     var swScore = ["WeeklyScore","SendScore","ComplaintScore","BounceScore","ClickScore","OpenScore","UnsubscribeScore"];
-    var weekly = [], hasScore = true;
-    try { weekly = fetchAll(swKey, swBase.concat(swScore)); } catch (eSw) { weekly = []; }
-    if (!weekly.length) { hasScore = false; weekly = optional(swKey, swBase, [], "WeeklyStats"); }
-    numFields(weekly, ["Sends","AvgSends","Bounces"]);
-    floatFields(weekly, swBase.slice(5).concat(hasScore ? swScore : []));
+    var weekly = fetchExt(swKey, swBase, swScore, null, ["Sends","AvgSends","Bounces"], swBase.slice(5).concat(swScore), "WeeklyStats", false);
+    var hasScore = extOk && weekly.length > 0;   /* vide = pas de score (comme avant) */
     Write(Stringify({ part: "sender", weekly: weekly, hasScore: hasScore, warnings: warnings }));
   } else if (part === "sms") {
     var sms = optional("DASH_SMS_Monthly", ["JourneyName","Month","AssetName","Sent","Messages","UniqueRecipients","Delivered","Bounced"], ["Sent","Messages","UniqueRecipients","Delivered","Bounced"], "DASH_SMS_Monthly");
@@ -255,11 +266,15 @@ try {
   } else {
     /* core = KPI par journey seulement : leads, emails et domaines sont lus par des requetes separees (&part=conv|email|domain), chacune avec sa propre limite de temps */
     var kpiBase = ["JourneyName","Month","Category","Sends","Bounces","Opens","UniqueClicks","Unsubscribes","Complaints"], kpiNums = ["Sends","Bounces","Opens","UniqueClicks","Unsubscribes","Complaints"];
-    var kpi = [], kpiHard = true;
-    try { kpi = fetchAll("DASH_Journey_KPI_Monthly", kpiBase.concat(["HardBounces"])); } catch (eKpi) { kpi = []; }
-    if (!kpi.length) { kpiHard = false; kpi = fetchAll("DASH_Journey_KPI_Monthly", kpiBase); }   /* DE created before the hard / soft bounce split: the HardBounces field does not exist yet */
-    numFields(kpi, kpiHard ? kpiNums.concat(["HardBounces"]) : kpiNums);
-    Write(Stringify({ generatedMs: new Date().getTime(), kpi: kpi, warnings: warnings }));
+    /* repli sans HardBounces : DE creee avant la separation hard / soft */
+    var kpi = fetchExt("DASH_Journey_KPI_Monthly", kpiBase, ["HardBounces"], null, kpiNums.concat(["HardBounces"]), null, "", true);
+    /* regroupement des journeys (DASH_Journey_Map, ecrite par la page d administration) : seules les lignes avec un alias */
+    var jmap = {}, jmCount = 0;
+    try {
+      var jmRows = fetchAll(cfgv("journey_map_de", "DASH_Journey_Map"), ["JourneyName", "Alias"]);
+      for (var jmI = 0; jmI < jmRows.length; jmI++) { var jmN = trim(jmRows[jmI].JourneyName), jmA = trim(jmRows[jmI].Alias); if (jmN && jmA) { jmap[jmN] = jmA; jmCount++; } }
+    } catch (eJm) { jmap = {}; jmCount = 0; }
+    Write(Stringify({ generatedMs: new Date().getTime(), kpi: kpi, jmap: jmap, warnings: warnings }));
   }
 } catch (e) {
   if (e !== "STOP") { Write(Stringify({ error: String(e.message || e) })); }

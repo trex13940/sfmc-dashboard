@@ -115,20 +115,7 @@ var linkMap = [], lsep = " " + String.fromCharCode(61, 62) + " ";   /* regles "m
 for (var lk in CFG) {
   if (lk.indexOf("linkmap_") === 0) { var lpp = CFG[lk].split(lsep); if (lpp.length === 2 && trim(lpp[0]) && trim(lpp[1])) { linkMap.push([trim(lpp[0]), trim(lpp[1])]); } }
 }
-/* journey mapping : DE DASH_Journey_Map (JourneyName, Alias) ecrite par la page d'administration ; seules les lignes avec un alias sont transmises */
-var jmap = {};
-try {
-  var jmObj = "DataExtensionObject[" + cfgv("journey_map_de", "DASH_Journey_Map") + "]", jmProx = new Script.Util.WSProxy(), jmR = jmProx.retrieve(jmObj, ["JourneyName", "Alias"]);
-  while (jmR && jmR.Results) {
-    for (var jmI = 0; jmI < jmR.Results.length; jmI++) {
-      var jmO = {}, jmP = jmR.Results[jmI].Properties;
-      for (var jmJ = 0; jmJ < jmP.length; jmJ++) { jmO[jmP[jmJ].Name] = jmP[jmJ].Value; }
-      if (trim(jmO.JourneyName) && trim(jmO.Alias)) { jmap[trim(jmO.JourneyName)] = trim(jmO.Alias); }
-    }
-    if (jmR.HasMoreRows) { jmR = jmProx.getNextBatch(jmObj, jmR.RequestID); } else { break; }
-  }
-} catch (eJm) { jmap = {}; }
-var clientCfg = { jmap: jmap, linkMap: linkMap, apiUrl: cfgv("api_url", ""), alertDrop: cfgn("alert_drop_pct", 15) / 100, alertMin: cfgn("alert_min_sends", 500), alertMinDays: cfgn("alert_min_days", 3), reco: { minSends: cfgn("reco_min_sends", 1000), minLeads: cfgn("reco_min_leads", 30), gapPt: cfgn("reco_gap_pt", 10) }, labels: labels, assetStrip: assetStrip };
+var clientCfg = { linkMap: linkMap, apiUrl: cfgv("api_url", ""), alertDrop: cfgn("alert_drop_pct", 15) / 100, alertMin: cfgn("alert_min_sends", 500), alertMinDays: cfgn("alert_min_days", 3), reco: { minSends: cfgn("reco_min_sends", 1000), minLeads: cfgn("reco_min_leads", 30), gapPt: cfgn("reco_gap_pt", 10) }, labels: labels, assetStrip: assetStrip };
 Variable.SetValue("@cfgJson", Stringify(clientCfg).replace(/</g, "\\u003c").replace(/%/g, "\\u0025"));
 </script>
 %%[ IF @ipOk == "1" THEN ]%%
@@ -236,7 +223,6 @@ button.btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th.l,td.l{text-align:left}
-td.wrapcell{white-space:normal;min-width:180px;max-width:420px;word-break:break-word}
 thead th{position:sticky;top:0;background:var(--card);cursor:pointer;font-size:.75rem;font-weight:700;color:var(--grey-dark);z-index:1;border-bottom:2px solid var(--line)}
 @media (prefers-color-scheme:dark){thead th{color:var(--mute)}}
 thead th:hover{color:var(--tx-red)}
@@ -316,8 +302,6 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
 .chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .lbl{font-size:.75rem;color:var(--mute);font-weight:600;margin-right:6px}
 .cbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 14px}
-.cbar label{display:flex;flex-direction:column;font-size:.75rem;color:var(--mute);gap:4px;font-weight:600}
-.mapgrid{display:grid;grid-template-columns:minmax(340px,5fr) minmax(320px,6fr);gap:16px;align-items:start}
 .mapcard{padding:12px}
 .mapcard:hover{transform:none;border-color:transparent}
 #mapBox svg{width:100%;height:auto;max-height:82vh;display:block;margin:0 auto}
@@ -326,12 +310,10 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
 .prov{stroke:var(--mute);stroke-width:1.2;stroke-linejoin:round}
 .plabel{fill:var(--fg);stroke:var(--card);stroke-width:3px;paint-order:stroke;pointer-events:none;font-family:inherit}
 .prov:hover{stroke:var(--tx-red);stroke-width:2.5}
-.ctlmini{display:inline-flex;align-items:center;gap:8px;font-size:.75rem;font-weight:600;color:var(--mute)}
 .legend{display:flex;align-items:center;gap:8px;font-size:.72rem;color:var(--mute);margin-top:8px}
 .legend i{flex:1;height:10px;border-radius:5px;max-width:260px}
 .tip{position:fixed;z-index:200;pointer-events:none;background:var(--card);color:var(--fg);border:1px solid var(--ctl-brd);border-radius:10px;padding:8px 10px;font-size:.78rem;box-shadow:var(--shadow);max-width:270px}
 .tip b{display:block;margin-bottom:2px}
-@media (max-width:900px){.mapgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -517,11 +499,13 @@ window.addEventListener('error', function (e) {
 });
 </script>
 <noscript><p style="margin:16px;padding:14px;border:2px solid #c40026;border-radius:12px;font:14px system-ui,sans-serif">JavaScript is turned off: the dashboard needs it.</p></noscript>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
 <script>
 /* ====== CONFIG : lue dans la DE DASH_Config par le serveur (voir README) - rien a modifier ici ====== */
 const CFG = %%=v(@cfgJson)=%%;
-const JM = CFG.jmap || {}, JORIG = new Map(), JM_ON = Object.keys(JM).length>0;
+let JM = CFG.jmap || {}, JM_ON = Object.keys(JM).length>0;   /* journey mapping: comes with the first API answer (j.jmap) */
+const JORIG = new Map();
 const API_URL = CFG.apiUrl || '';
 const ALERT_DROP = CFG.alertDrop ?? 0.15;        /* alert when volume is more than this share below the expected pace */
 const ALERT_MIN = CFG.alertMin ?? 500;           /* only for journeys with more sends than this last month */
@@ -532,7 +516,7 @@ const ALERT_MIN_DAYS = CFG.alertMinDays ?? 3;    /* do not alert before this man
 const DARK = () => window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
 const PAL_L = ['#c30045','#101820','#2a7fb8','#4b9b30','#ad0cdf'], PAL_D = ['#ff7da3','#eef0f2','#6cb8ee','#7fd36a','#d28bff'];
 const DASHES = [[],[7,4],[2,3],[10,3,2,3]], PTS = ['circle','rect','triangle','rectRot'];   /* series differ by shape and line style, not only by colour */
-const S = {tab:'hl', fam:'ALL', type:'', prod:'', per:'all', from:'', to:'', gran:'total', grp:'journey', view:'cat', q:'', j:'', j2:'', rc:'all', alert:'ongoing', compact:true, sub:'deliv', win:'3', seg:'all', gc:'n'};
+const S = {tab:'hl', fam:'ALL', type:'', prod:'', per:'q0', from:'', to:'', gran:'total', grp:'journey', view:'cat', q:'', j:'', j2:'', rc:'all', alert:'ongoing', compact:true, sub:'deliv', win:'3', seg:'all', gc:'n'};
 let DEF = {}, JSET = new Set(), FOCUS = null;
 const SORT = {};   /* sort state per table id: {k,d} */
 const EXP = new Set();   /* expanded journey rows (email activity detail) */
@@ -622,6 +606,11 @@ const DIMLAB = {journey:'Journey', activity:'Journey + email activity', cat:'Cat
 const catOf = r => r.Category || String(r.JourneyName||'').slice(0,3);
 const dimVal = (r,dim) => dim==='cat' ? catOf(r) : dim==='type' ? parse(r.JourneyName).type : dim==='product' ? parse(r.JourneyName).product : r.JourneyName;
 const dimShow = (dim,v) => dim==='type' ? lab('type',v) : dim==='product' ? lab('product',v) : v;
+let DV = 0, AUD_T = 0, NEED_CHART = false, MSIG = '', NSIG = '';   /* data version: bumped whenever loaded data changes; heavy computations are memoised on it */
+const PRE = {}, takePre = p => { const x = PRE[p]; delete PRE[p]; return x; };   /* requests started in parallel with the first one */
+const MEMO = {}, memo = (id, key, fn) => { const m = MEMO[id]; if (m && m.k===key) return m.v; const v = fn(); MEMO[id] = {k:key, v}; return v; };
+let RQ = 0;   /* late data arrivals are coalesced into one render per animation frame */
+const scheduleRender = () => { if (RQ) return; RQ = requestAnimationFrame(()=>{ RQ = 0; render(); }); };
 let D = {kpi:[], conv:[], email:[], domain:[], sender:null, senderErr:'', loading:new Set(), linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:0}, charts = [], LOADING = {};
 const $ = id => document.getElementById(id);
 const NF = new Intl.NumberFormat('fr-BE');
@@ -795,7 +784,7 @@ function kpiCards(tot, prev, pr, mons){
 function drawCharts(defs, ids){
   ids = ids || ['c1','c2'];
   charts.forEach(c=>c.destroy()); charts=[];
-  if(!window.Chart) return;
+  if(!window.Chart){ NEED_CHART = true; return; }   /* the library is still loading: redrawn when it arrives */
   const dark = DARK(), PAL = dark ? PAL_D : PAL_L;
   Chart.defaults.color = dark ? '#b4c0ca' : '#51626f';
   Chart.defaults.borderColor = dark ? 'rgba(255,255,255,.14)' : 'rgba(16,24,32,.12)';
@@ -813,7 +802,7 @@ function drawCharts(defs, ids){
     }
     const colOf = (s,j) => s.color ? (dark && s.colorD ? s.colorD : s.color) : PAL[j%PAL.length];
     charts.push(new Chart(cv,{type:d.type||'line',data:{labels:d.labels,datasets:d.sets.map((s,j)=>({label:s.l,data:s.d,borderWidth:bar?0:2.5,tension:.25,pointRadius:s.ref?0:4,pointStyle:PTS[j%PTS.length],borderDash:bar?undefined:(s.ref?[6,4]:DASHES[j%DASHES.length]),yAxisID:d.horizontal?undefined:(s.right?'y1':'y'),borderColor:colOf(s,j),backgroundColor:colOf(s,j)}))},
-      options:{indexAxis:d.horizontal?'y':'x',maintainAspectRatio:false,plugins:{title:{display:true,text:d.title},legend:{position:'bottom',labels:{usePointStyle:!bar,boxWidth:10}}},
+      options:{indexAxis:d.horizontal?'y':'x',maintainAspectRatio:false,animation:false,plugins:{title:{display:true,text:d.title},legend:{position:'bottom',labels:{usePointStyle:!bar,boxWidth:10}}},
                scales, interaction:{mode:'index',intersect:false}}}));
   });
 }
@@ -956,7 +945,7 @@ function normSender(rows, hasScore){
 }
 function loadSender(){
   if (LOADING.sender) return LOADING.sender;
-  LOADING.sender = api('sender').then(j=>{ D.sender = normSender(j.weekly||[], !!j.hasScore); showWarn(j.warnings); })
+  LOADING.sender = (takePre('sender')||api('sender')).then(j=>{ DV++; D.sender = normSender(j.weekly||[], !!j.hasScore); showWarn(j.warnings); })
     .catch(e=>{ D.sender = []; D.senderErr = e.message; showWarn(['sender: '+e.message]); })
     .finally(()=>{ delete LOADING.sender; });
   return LOADING.sender;
@@ -965,7 +954,7 @@ const srRel = (v, p, good) => { if (v==null || p==null || !(p>0)) return ['','']
 function viewSender(){
   charts.forEach(c=>c.destroy()); charts = [];
   const msg = $('srMsg');
-  if (D.sender===null){ msg.hidden = false; msg.textContent = 'Loading the Sender rating data…'; cards('srCards',[]); loadSender().then(()=>{ if (S.tab==='ins' && S.sub==='sender') render(); }); return; }
+  if (D.sender===null){ msg.hidden = false; msg.textContent = 'Loading the Sender rating data…'; cards('srCards',[]); loadSender().then(()=>{ if (S.tab==='ins' && S.sub==='sender') scheduleRender(); }); return; }
   if (!D.sender.length){
     msg.hidden = false; msg.textContent = D.senderErr ? 'Sender rating data could not be loaded: '+D.senderErr : 'No Sender rating data yet: the data extension WeeklyStats of the SenderRating solution is empty or not found (setting sender_weekly_de).';
     cards('srCards',[]); $('tSr').innerHTML = ''; $('srNote').textContent = ''; return;
@@ -1015,8 +1004,8 @@ const addDays = (d, k) => { const t = new Date(d+'T00:00:00Z'); t.setUTCDate(t.g
 const median = a => { const v = a.filter(x=>x!=null).sort((x,y)=>x-y), m = v.length>>1; return v.length ? (v.length%2 ? v[m] : (v[m-1]+v[m])/2) : null; };
 function viewHl(){
   charts.forEach(c=>c.destroy()); charts = [];
-  if (D.aud===null && !D.audErr) loadAudience().then(()=>{ if (S.tab==='hl') render(); });
-  if (D.sender===null) loadSender().then(()=>{ if (S.tab==='hl') render(); });
+  if (D.aud===null && !D.audErr && !AUD_T) AUD_T = setTimeout(()=>loadAudience().then(()=>{ if (S.tab==='hl') scheduleRender(); }), 1500);   /* after the first paint */
+  if (D.sender===null) loadSender().then(()=>{ if (S.tab==='hl') scheduleRender(); });
   const msg = $('hlMsg'), dl = D.daily;
   HLCTX = [];
   if (!dl.length){
@@ -1071,7 +1060,8 @@ function viewHl(){
 const RECO = CFG.reco || {};
 const SEVS = {high:'Fix', medium:'Watch', info:'Insight'}, SEV_ORDER = {high:0, medium:1, info:2};
 const medianOf = a => { if (!a.length) return null; const s = [...a].sort((x,y)=>x-y), m = Math.floor(s.length/2); return s.length%2 ? s[m] : (s[m-1]+s[m])/2; };
-function recoRules(){
+const recoRules = () => memo('reco', DV+'|'+S.per+'|'+S.from+'|'+S.to, recoRulesRaw);
+function recoRulesRaw(){
   const minS = RECO.minSends||1000, minL = RECO.minLeads||30, gap = (RECO.gapPt||10)/100;
   const out = {findings:[], skipped:[], checked:0};
   const F = (sev,cat,title,ev,action,go,vol) => out.findings.push({sev,cat,title,ev,action,go,vol:vol||0});
@@ -1080,7 +1070,9 @@ function recoRules(){
   const J = group(rows, r=>[r.JourneyName,'']), JP = new Map(group(prev, r=>[r.JourneyName,'']).map(a=>[a.name,a]));
   const br = a => a.Sends ? a.Bounces/a.Sends : 0, orate = a => deliv(a) ? a.Opens/deliv(a) : 0, crate = a => deliv(a) ? a.Clicks/deliv(a) : 0;
   const elig = J.filter(a=>deliv(a)>=minS), keyOf = a => { const p = parse(a.name); return p.fam+'_'+p.type; };
-  const bench = (a, fn) => { let peers = elig.filter(x=>x.name!==a.name && keyOf(x)===keyOf(a)); if (peers.length<3) peers = elig.filter(x=>x.name!==a.name && parse(x.name).fam===parse(a.name).fam); return peers.length<3 ? null : {v:medianOf(peers.map(fn)), n:peers.length, key:keyOf(a)}; };
+  const byKey = new Map(), byFam = new Map();   /* peers grouped once instead of filtering every journey against every other one */
+  for (const x of elig){ const k = keyOf(x), fm = parse(x.name).fam; if (!byKey.has(k)) byKey.set(k,[]); byKey.get(k).push(x); if (!byFam.has(fm)) byFam.set(fm,[]); byFam.get(fm).push(x); }
+  const bench = (a, fn) => { let peers = (byKey.get(keyOf(a))||[]).filter(x=>x.name!==a.name); if (peers.length<3) peers = (byFam.get(parse(a.name).fam)||[]).filter(x=>x.name!==a.name); return peers.length<3 ? null : {v:medianOf(peers.map(fn)), n:peers.length, key:keyOf(a)}; };
   const goJ = a => ({tab:'ana', j:a.name}), nm = a => parse(a.name).campaign;
   /* ---- Deliverability (references: Google and Yahoo ask for a complaint rate under 0,1 % and never 0,3 %; no provider publishes a bounce threshold, the usual benchmark is under 2 % in total and well under 1 % for hard bounces) ---- */
   const hasHard = rows.some(r=>r.HardBounces!==undefined), hr = a => a.Sends ? a.Hard/a.Sends : 0, cpr = a => deliv(a) ? a.Compl/deliv(a) : 0;
@@ -1215,8 +1207,8 @@ function recoRules(){
 const group2 = (rows, keyFn) => { const m = new Map(); for (const r of rows){ const k = keyFn(r); let a = m.get(k); if(!a){ a={name:k,n:0,c:0}; m.set(k,a); } a.n++; a.c+=r.IsConverted; } return [...m.values()]; };
 function recoGo(g){ if (g.j!==undefined) S.j = g.j; if (g.sub) S.sub = g.sub; if (g.seg) S.seg = g.seg; if (g.gc) S.gc = g.gc; if (g.q!==undefined){ S.q = g.q; $('fQ').value = g.q; } selectTab(g.tab); window.scrollTo(0,0); }
 function viewReco(){
-  if (D.aud===null && !D.audErr) loadAudience().then(()=>{ if (S.tab==='reco') render(); });
-  if (D.sender===null) loadSender().then(()=>{ if (S.tab==='reco') render(); });
+  if (D.aud===null && !D.audErr) loadAudience().then(()=>{ if (S.tab==='reco') scheduleRender(); });
+  if (D.sender===null) loadSender().then(()=>{ if (S.tab==='reco') scheduleRender(); });
   charts.forEach(c=>c.destroy()); charts = [];
   const res = recoRules(), msg = $('recoMsg'), cat = RECO_CATS_OK(S.rc) ? S.rc : 'all';
   msg.hidden = !(D.aud===null && !D.audErr); msg.textContent = 'Subscriber and list checks are loading…';
@@ -1236,7 +1228,8 @@ function viewReco(){
 const RECO_CATS_OK = c => ['Deliverability','Performance','Leads','Audience'].includes(c);
 
 /* ---------- Alerts ---------- */
-function computeAlerts(){
+const computeAlerts = () => memo('alerts', DV+'|'+S.alert, computeAlertsRaw);
+function computeAlertsRaw(){
   const ms = D.generatedMs || Date.now();
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ms)).map(p=>[p.type,p.value]));
   const y=+parts.year, mo=+parts.month, d=+parts.day;
@@ -1458,11 +1451,12 @@ function viewIns(){
   }
   if (D.aud===null){
     msg.hidden = false; msg.textContent = 'Loading subscriber data… (this can take a few seconds)';
-    loadAudience().then(()=>{ if (S.tab==='ins') render(); }); return;
+    loadAudience().then(()=>{ if (S.tab==='ins') scheduleRender(); }); return;
   }
   if (S.sub==='aud') viewAud(); else if (S.sub==='lists') viewLists(); else viewGeo();
 }
-function brusselsMonth(ms){ const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value])); return p.year+'-'+p.month; }
+const BXL_M = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit'}), BXL_MC = new Map();   /* one formatter, one result per timestamp */
+function brusselsMonth(ms){ let v = BXL_MC.get(ms); if (v===undefined){ const p = Object.fromEntries(BXL_M.formatToParts(new Date(ms)).map(x=>[x.type,x.value])); v = p.year+'-'+p.month; BXL_MC.set(ms, v); } return v; }
 function loadAudience(){
   if (LOADING.audience) return LOADING.audience;
   const cur = brusselsMonth(D.generatedMs||Date.now()), prev = mStr(mIdx(cur)-1);
@@ -1473,7 +1467,7 @@ function loadAudience(){
       const prevResp = async()=> r2 || (r2 = await api('audience',{asof:prev}));   /* snapshot of the previous month until the new one is computed */
       if (!dist.length){ const x = await prevResp(); if ((x.dist||[]).length){ dist = x.dist; asof = x.asof; } }
       if (!(lists.snap||[]).length){ const x = await prevResp(); if (((x.publists||{}).snap||[]).length) lists = x.publists; }
-      D.aud = {asof, dist, geo:r.geo||[], lists:{snap:(lists.snap||[]).map(x=>Object.assign({},x,{Status:plStatus(x.Status)})), monthly:lists.monthly||[]}}; D.audErr = ''; showWarn(r.warnings);
+      DV++; D.aud = {asof, dist, geo:r.geo||[], lists:{snap:(lists.snap||[]).map(x=>Object.assign({},x,{Status:plStatus(x.Status)})), monthly:lists.monthly||[]}}; D.audErr = ''; showWarn(r.warnings);
     }catch(e){ D.aud = null; D.audErr = e.message; }
     finally{ delete LOADING.audience; }
   })();
@@ -1719,7 +1713,7 @@ function saveHash(){
     try{ const o = {compact:!!S.compact}; for (const k of PREF_KEYS) o[k] = S[k]||''; localStorage.setItem('dashPrefs', JSON.stringify(o)); }catch(e){}
   }catch(e){}
 }
-const PREF_KEYS = ['tab','per','gran','fam','type','prod'];
+const PREF_KEYS = ['tab','gran','fam','type','prod'];   /* the period is not remembered: every visit starts on the current quarter */
 function loadHash(){
   const p = new URLSearchParams(location.hash.slice(1));
   if (!location.hash){ try{ const ls = JSON.parse(localStorage.getItem('dashPrefs')||'{}'); for (const k of PREF_KEYS) if (typeof ls[k]==='string' && ls[k]) p.set(k, ls[k]); if (ls.compact===false) p.set('compact','0'); }catch(e){} }   /* no link parameters: the choices of the last visit (tab, period, filters, columns) */
@@ -1758,8 +1752,13 @@ function render(){
   updateCtx(); updateBadge(); saveHash();
 }
 
+const CACHEABLE = new Set(['','daily','sender','email','domain','audience','sms']), CACHE_MS = 10*60*1000;
+const cacheGet = key => { try{ const o = JSON.parse(sessionStorage.getItem(key)); return o && Date.now()-o.t < CACHE_MS ? o.j : null; }catch(e){ return null; } };
+const cachePut = (key, j) => { try{ sessionStorage.setItem(key, JSON.stringify({t:Date.now(), j})); }catch(e){} };
 async function api(part, extra){
   if (!API_URL) throw new Error('api_url is not set in DASH_Config');
+  const ck = CACHEABLE.has(part) && !/[?&]nocache\b/.test(location.search) ? 'dash|'+part+'|'+((extra && extra.asof)||'') : '';
+  if (ck){ const c = cacheGet(ck); if (c) return c; }
   const k = new URLSearchParams(location.search).get('k')||'';
   let url = API_URL+'?k='+encodeURIComponent(k)+(part?'&part='+part:'');
   if (extra && extra.d) url += '&d='+encodeURIComponent(extra.d);
@@ -1775,7 +1774,9 @@ async function api(part, extra){
   let j;
   try{ j = JSON.parse(txt); }
   catch(e){ throw new Error('Unexpected server response (HTTP '+res.status+'): '+txt.replace(/\s+/g,' ').slice(0,220)); }   /* e.g. a plain-text timeout / size message from the CloudPage */
-  if (j.error) throw new Error(j.error); return j;
+  if (j.error) throw new Error(j.error);
+  if (ck) cachePut(ck, j);
+  return j;
 }
 function showWarn(w){ if (w && w.length){ $('warn').hidden=false; $('warnSum').textContent = w.length>1 ? w.length+' data issues (details)' : 'A data source is unavailable (details)'; $('warnTxt').textContent='Some data sources are unavailable: '+w.join(' · '); } }
 function loadLinks(j, from, to){
@@ -1789,27 +1790,38 @@ function loadLinks(j, from, to){
 }
 async function loadPart(part){
   if (LOADING[part]) return LOADING[part];
-  LOADING[part] = api(part).then(j=>{ D[part] = remapRows(j[part]||[], jmFields[part]||[]); if (part==='daily') D.daily.forEach(r=>{ r.Month = r.SendDay; }); showWarn(j.warnings); }).catch(e=>{ D[part]=[]; showWarn([part+': '+e.message]); });
+  LOADING[part] = (takePre(part)||api(part)).then(j=>{ DV++; D[part] = remapRows(j[part]||[], jmFields[part]||[]); if (part==='daily') D.daily.forEach(r=>{ r.Month = r.SendDay; }); showWarn(j.warnings); }).catch(e=>{ D[part]=[]; showWarn([part+': '+e.message]); });
   return LOADING[part];
 }
 
 /* leads: one request per send month (the whole data extension is too long for a single CloudPage request) */
-function loadConv(){
-  const ms = D.kpi.map(r=>r.Month).filter(Boolean).sort(); if (!ms.length){ D.conv = []; return Promise.resolve(); }
-  const pt = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit'}).formatToParts(new Date(D.generatedMs||Date.now()));
-  const last = pt.find(x=>x.type==='year').value+'-'+pt.find(x=>x.type==='month').value, months = [];
-  let [y,m] = ms[0].split('-').map(Number); m -= 12; while (m<1){ m += 12; y--; }   /* leads created before the first send month */
-  for (;;){ const k = y+'-'+String(m).padStart(2,'0'); months.push(k); if (k>=last && k>=ms[ms.length-1]) break; if (++m>12){ m = 1; y++; } if (months.length>60) break; }
-  const out = [], errs = []; let next = 0;
+/* leads: one request per send month (the whole data extension is too long for a single CloudPage request); only the months of the selected period are read, the others on demand */
+const CONV_DONE = new Set(); let CONV_BUSY = 0;
+const monthsBetween = (a, b) => { const out = []; let [y,m] = a.split('-').map(Number); const [ty,tm] = b.split('-').map(Number); while ((y<ty || (y===ty && m<=tm)) && out.length<72){ out.push(y+'-'+String(m).padStart(2,'0')); if (++m>12){ m = 1; y++; } } return out; };
+function convNeeded(){
+  let [a,b] = periodRange(S.per); const kms = D.kpi.map(r=>r.Month).filter(Boolean).sort();
+  if (S.per==='all' && kms.length){ let [y,m] = kms[0].split('-').map(Number); m -= 12; while (m<1){ m += 12; y--; } a = y+'-'+String(m).padStart(2,'0'); }   /* leads created before the first send month */
+  return a && b ? monthsBetween(a,b) : [];
+}
+async function ensureConv(){
+  if (!D.convLazy) return;
+  const need = convNeeded().filter(m=>!CONV_DONE.has(m)).reverse();   /* newest month first */
+  if (!need.length){ if (!CONV_BUSY && D.loading.has('conv')){ D.loading.delete('conv'); scheduleRender(); } return; }
+  need.forEach(m=>CONV_DONE.add(m)); CONV_BUSY++; D.loading.add('conv');
+  const errs = []; let next = 0;
+  const add = rows => { if (rows.length){ DV++; D.conv.push(...remapRows(rows, jmFields.conv)); } };
   const fetchMonth = async mo => {   /* a month too large for one request is read day by day */
-    try{ const j = await api('conv',{m:mo}); out.push(...(j.conv||[])); if (j.warnings && j.warnings.length) errs.push(...j.warnings); return; }catch(e){ if (!/maximum time|HTTP 4|HTTP 5/i.test(e.message)){ errs.push('conv '+mo+': '+e.message); return; } }
+    try{ const j = await api('conv',{m:mo}); add(j.conv||[]); if (j.warnings && j.warnings.length) errs.push(...j.warnings); return; }catch(e){ if (!/maximum time|HTTP 4|HTTP 5/i.test(e.message)){ errs.push('conv '+mo+': '+e.message); return; } }
     const [yy,mm] = mo.split('-').map(Number), nd = new Date(yy,mm,0).getDate(), days = [];
     for (let d=1; d<=nd; d++) days.push(mo+'-'+String(d).padStart(2,'0'));
-    let nx = 0; const dw = async () => { while (nx<days.length){ const dy = days[nx++]; try{ const j = await api('conv',{m:mo,d:dy}); out.push(...(j.conv||[])); }catch(e){ errs.push('conv '+dy+': '+e.message); } } };
+    let nx = 0; const dw = async () => { while (nx<days.length){ const dy = days[nx++]; try{ const j = await api('conv',{m:mo,d:dy}); add(j.conv||[]); }catch(e){ errs.push('conv '+dy+': '+e.message); } } };
     await Promise.all([dw(),dw()]);
   };
-  const worker = async () => { while (next<months.length) await fetchMonth(months[next++]); };
-  return Promise.all([worker(),worker(),worker(),worker()]).then(()=>{ D.conv = remapRows(out, jmFields.conv); showWarn(errs.length>2 ? [errs[0]+' (+'+(errs.length-1)+' other requests)'] : errs); });
+  const worker = async () => { while (next<need.length){ await fetchMonth(need[next++]); scheduleRender(); } };
+  await Promise.all([worker(),worker()]);
+  CONV_BUSY--; if (!CONV_BUSY) D.loading.delete('conv');
+  if (errs.length) showWarn(errs.length>2 ? [errs[0]+' (+'+(errs.length-1)+' other requests)'] : errs);
+  refreshExtra();
 }
 
 /* ---------- init ---------- */
@@ -1834,21 +1846,21 @@ function periodRange(k){
 const periodText = k => { const [a,b] = periodRange(k); return k==='all' ? 'All periods ('+(a||'…')+' → '+(b||'…')+')' : (PERIODS.find(p=>p[0]===k)||[0,k])[1]+' ('+(a===b ? a : a+' → '+b)+')'; };
 const PERIOD_GROUPS = [['All',['all']],['This',['m0','q0','s0','y0']],['Previous',['m1','q1','s1','y1']],['Last',['m01','m3','m6','m12']]];
 function buildPeriods(){ $('fPer').innerHTML = PERIOD_GROUPS.map(([g,ks])=>`<optgroup label="${g}">`+ks.map(k=>`<option value="${k}">${esc(periodText(k))}</option>`).join('')+'</optgroup>').join(''); $('fPer').value = S.per; }
-function applyPeriod(){ const [a,b] = periodRange(S.per); S.from = a; S.to = b; if ($('fPer').value!==S.per) $('fPer').value = S.per; }
-const loadingMsg = x => D.loading.has(x) ? ' Loading…' : '';
+function applyPeriod(){ const [a,b] = periodRange(S.per); S.from = a; S.to = b; if ($('fPer').value!==S.per) $('fPer').value = S.per; if (D.convLazy) ensureConv(); }
 function refreshExtra(){   /* months and filter lists also come from the late data (leads, emails, domains) */
   const months = [...new Set([...D.kpi.map(r=>r.Month),...D.conv.map(r=>r.SendMonth),...D.email.map(r=>r.Month),...D.domain.map(r=>r.Month)])].filter(Boolean).sort();
-  DATA_MONTHS = months; buildPeriods(); applyPeriod();
+  const sig = months.join(); if (sig!==MSIG){ MSIG = sig; DATA_MONTHS = months; buildPeriods(); } applyPeriod();   /* the period list is rebuilt only when the months change */
   const names = [...new Set([...D.kpi,...D.conv].map(r=>r.JourneyName))].filter(x=>x!=='(no email)');
+  const nsig = names.length+'|'+names.slice(0,3).join()+'|'+names.slice(-3).join(); if (nsig!==NSIG){ NSIG = nsig;
   for (const [id,kind,key] of [['fType','type','type'],['fProd','product','prod']]){ const vals = [...new Set(names.map(nm=>parse(nm)[kind]))].sort(), cur = S[key];
-    $(id).innerHTML = '<option value="">All</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(lab(kind,v,true))}</option>`).join(''); $(id).value = cur; }
-  render();
+    $(id).innerHTML = '<option value="">All</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(lab(kind,v,true))}</option>`).join(''); $(id).value = cur; } }
+  scheduleRender();
 }
 function setup(){
   wireScroll();
   $('bFilt').onclick = () => { const o = document.body.classList.toggle('filt-open'); $('bFilt').setAttribute('aria-expanded', o); };
   const months = [...new Set([...D.kpi.map(r=>r.Month),...D.conv.map(r=>r.SendMonth),...D.email.map(r=>r.Month),...D.domain.map(r=>r.Month)])].filter(Boolean).sort();
-  DATA_MONTHS = months; S.per = 'all'; buildPeriods(); applyPeriod();
+  DATA_MONTHS = months; S.per = 'q0'; buildPeriods(); applyPeriod();
   const names = [...new Set([...D.kpi,...D.conv].map(r=>r.JourneyName))].filter(x=>x!=='(no email)');
   const fill = (id,kind) => { const vals=[...new Set(names.map(nm=>parse(nm)[kind]))].sort();
     $(id).innerHTML = '<option value="">All</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(lab(kind,v,true))}</option>`).join(''); };
@@ -1858,7 +1870,7 @@ function setup(){
   $('fJ').innerHTML = js.map(j=>{const p=parse(j);return `<option value="${esc(j)}">${esc(p.campaign+' · '+(p.covered||'–')+' · '+p.fam+' · '+p.type+' · '+p.product)}</option>`;}).join('');
   S.j = ''; JSET = new Set(js);   /* no journey is preselected: the analysis page stays empty until one is chosen */
   $('fJ').innerHTML = '<option value=""></option>' + $('fJ').innerHTML; $('fJ2').innerHTML = $('fJ').innerHTML; buildJourneyList(js, last);
-  DEF = {tab:'hl',fam:'ALL',type:'',prod:'',per:'all',gran:'total',grp:'journey',view:'cat',q:'',j:S.j,j2:'',rc:'all',alert:'ongoing',sub:'deliv',win:'3',seg:'all',gc:'n'};
+  DEF = {tab:'hl',fam:'ALL',type:'',prod:'',per:'q0',gran:'total',grp:'journey',view:'cat',q:'',j:S.j,j2:'',rc:'all',alert:'ongoing',sub:'deliv',win:'3',seg:'all',gc:'n'};
   const on = (id,fn)=>{ $(id).onchange = e=>{fn(e.target.value); SORT.tbl=null; render();}; };
   on('fType',v=>S.type=v); on('fProd',v=>S.prod=v); on('fView',v=>S.view=v); on('fFam',v=>S.fam=v);
   on('fPer',v=>{ S.per=v; applyPeriod(); }); on('fGran',v=>S.gran=v); on('fGrp',v=>S.grp=v);
@@ -1894,7 +1906,7 @@ document.addEventListener('click', e=>{
   const a = e.target.closest && e.target.closest('a.jl'); if (!a) return;
   e.preventDefault(); S.j = a.dataset.j; $('fJ').value = S.j; selectTab('ana', false); window.scrollTo(0,0);
 });
-$('bRetry').onclick = () => load();
+$('bRetry').onclick = () => { try{ sessionStorage.clear(); }catch(e){} load(); };
 
 function friendly(msg){
   if (/^forbidden/i.test(msg)) return 'Access denied for this IP address.';
@@ -1905,21 +1917,26 @@ function friendly(msg){
 async function load(){
   $('errBox').hidden = true; document.body.classList.remove('failed'); document.body.classList.add('loading'); $('gen').textContent = 'Loading…';
   try{
+    for (const k in PRE) delete PRE[k]; CONV_DONE.clear(); CONV_BUSY = 0; AUD_T = 0;
+    for (const p of ['daily','email','domain','sender']){ PRE[p] = api(p); PRE[p].catch(()=>{}); }   /* started now, in parallel with the first request */
     const j = await api('');
+    JM = Object.assign({}, CFG.jmap||{}, j.jmap||{}); JM_ON = Object.keys(JM).length>0;
     JORIG.clear(); for (const k of ['kpi','conv','email']) if (Array.isArray(j[k])) remapRows(j[k], jmFields[k]);
-    D = {kpi:j.kpi||[], conv:j.conv||[], email:j.email||[], domain:j.domain||[], loading:new Set(['conv','email','domain','daily'].filter(x=>!Array.isArray(j[x]))), daily:[], sender:null, senderErr:'', linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:j.generatedMs||0};
+    DV++; D = {convLazy:!Array.isArray(j.conv), kpi:j.kpi||[], conv:j.conv||[], email:j.email||[], domain:j.domain||[], loading:new Set(['conv','email','domain','daily'].filter(x=>!Array.isArray(j[x]))), daily:[], sender:null, senderErr:'', linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:j.generatedMs||0};
     LOADING = {}; $('warn').hidden = true;
     $('gen').textContent = 'Data as of '+(j.generatedMs ? new Intl.DateTimeFormat('fr-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels',timeZoneName:'short'}).format(new Date(j.generatedMs)) : '–')+' · months in CET/CEST';
     showWarn(j.warnings);
     document.body.classList.remove('loading'); setup(); selectTab(S.tab);
     /* leads, email-level and domain data come in separate requests (each has its own time limit): the journeys appear first */
-    [...D.loading].forEach(x=>(x==='conv' ? loadConv() : loadPart(x)).then(()=>{ D.loading.delete(x); refreshExtra(); }));
+    [...D.loading].filter(x=>x!=='conv').forEach(x=>loadPart(x).then(()=>{ D.loading.delete(x); refreshExtra(); }));
+    if (!D.convLazy) D.loading.delete('conv'); else ensureConv();
   }catch(e){
     document.body.classList.remove('loading'); document.body.classList.add('failed');
     $('errMsg').textContent = friendly(String(e.message||e)); $('errDetail').textContent = 'Technical detail: '+String(e.message||e);
     $('errBox').hidden = false; $('gen').textContent = 'Data unavailable';
   }
 }
+window.addEventListener('load', ()=>{ if (NEED_CHART && window.Chart){ NEED_CHART = false; scheduleRender(); } });
 load();
 </script>
 </body>
