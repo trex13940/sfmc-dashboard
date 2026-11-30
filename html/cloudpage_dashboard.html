@@ -592,12 +592,13 @@ function parseEmail(name){
   const o = {raw, clean, fam:(p[0]||'').toUpperCase(), type:(p[1]||'').toUpperCase(), product:normProd(p[2]), campaign:'', lang:'', detail:'', label:clean};
   if (p.length >= 4){
     const campRaw = p[3]||'';
-    o.campaign = campRaw.split('-')[0];
+    o.campaign = campRaw.split('-')[0]; o.labelFull = null;
     for (let i=4;i<p.length;i++){ if (/^(FR|NL)$/i.test(p[i])){ o.lang = p[i].toUpperCase(); break; } }
     const low = raw.toLowerCase();
     if (o.product==='PET') o.detail = /dog|chien|hond/.test(low) ? 'dog' : /cat(?!alog|egor)|chat|kat/.test(low) ? 'cat' : '';
     if (o.product==='HOM') o.detail = /renter|locataire|huurder/.test(low) ? 'renters' : /owner|proprio|eigenaar/.test(low) ? 'owner' : '';
     o.label = [o.fam, o.type, o.product+(o.detail?' ('+o.detail+')':''), o.campaign].join('_');
+    o.labelFull = [o.fam, o.type, o.product+(o.detail?' ('+o.detail+')':''), campRaw].join('_');   /* keeps the "-info" part of the campaign name (SMS) */
   }
   _ec.set(name,o); return o;
 }
@@ -1663,7 +1664,7 @@ function viewSms(){
   const m = new Map();
   for (const r of D.sms){
     if (!inMonths(r.Month) || (S.q && !String(r.JourneyName).toLowerCase().includes(S.q.toLowerCase()))) continue;
-    const asset = parseEmail(r.AssetName).label, key = r.JourneyName+'|'+asset; let a = m.get(key);
+    const pa = parseEmail(r.AssetName), asset = pa.labelFull || pa.label, key = r.JourneyName+'|'+asset; let a = m.get(key);
     if(!a){ a={name:r.JourneyName,asset,Sent:0,Msg:0,Uniq:0,Deliv:0,Bnc:0}; m.set(key,a); }
     a.Sent+=r.Sent; a.Msg+=(r.Messages||0); a.Uniq+=r.UniqueRecipients; a.Deliv+=r.Delivered; a.Bnc+=r.Bounced;
   }
@@ -1674,7 +1675,7 @@ function viewSms(){
               {k:'Deliv',l:'Delivered',v:a=>a.Deliv,f:a=>n(a.Deliv)},{k:'rDel',l:'Delivered %',v:a=>a.Sent?a.Deliv/a.Sent:-1,f:a=>pct(a.Deliv,a.Sent)},
               {k:'Bnc',l:'Bounced',v:a=>a.Bnc,f:a=>n(a.Bnc)},{k:'rBnc',l:'Bounced %',v:a=>a.Sent?a.Bnc/a.Sent:-1,f:a=>pct(a.Bnc,a.Sent)}];
   renderTable('tSms', keyCols, cols, rows, rows.length>1?tot:null, {defK:'Sent', empty:'No SMS data yet (DASH_SMS_Monthly).'});
-  $('smsNote').textContent = "SMS per journey and activity (asset). Total sent counts SMS segments: each message is rebuilt from its parts and its length is divided by 153 characters (rounded up). Messages = logical messages sent; unique = distinct recipients per month. Delivered / Bounced are in segments. The asset name ignores the language and anything after a \"-\" in the campaign name.";
+  $('smsNote').textContent = "SMS per journey and activity (asset). Total sent counts SMS segments: each message is rebuilt from its parts and its length is divided by 153 characters (rounded up). Messages = logical messages sent; unique = distinct recipients per month. Delivered / Bounced are in segments. The asset name ignores the language but keeps anything after a \"-\" in the campaign name.";
 }
 
 /* ---------- affichage ---------- */
