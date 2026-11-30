@@ -508,7 +508,7 @@ if (isPost) {
   Write(Stringify(ipOk ? handlePost() : { error: "forbidden" }));
 } else if (ipOk) { mode = "page"; }
 Variable.SetValue("@mode", mode);
-Variable.SetValue("@clientIp", maskIp(String(clientIp || "")));
+Variable.SetValue("@clientIp", ipOk ? "" : cleanIp(clientIp));   /* shown in full on the Access denied page only: the visitor needs it to ask for the allowlist entry */
 Variable.SetValue("@ipDiag", String(ipDiag || "") + (cfgDiag ? " | DASH_Config: " + cfgDiag : ""));
 </script>
 %%[ IF @mode == "page" THEN ]%%
