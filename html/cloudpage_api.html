@@ -178,6 +178,7 @@ function fetchLinks(jn, mFrom, mTo) {
   if (full.length) warnings.push("links truncated at 2000 rows for: " + full.join(", "));
   return out;
 }
+function indexOfStr(a, v) { for (var i = 0; i < a.length; i++) { if (a[i] === v) { return i; } } return -1; }
 function optional(deKey, cols, nums, label, filter, floats) {
   try { return fetchAll(deKey, cols, filter, nums, floats); }
   catch (eOpt) { warnings.push(label + ": " + String(eOpt.message || eOpt)); return []; }
@@ -258,7 +259,28 @@ try {
     var swBase = ["WeekEnding","DateLabel","Sends","AvgSends","Bounces","BouncePct","AvgBouncePct","HardBouncePct","AvgHardBouncePct","SoftBouncePct","AvgSoftBouncePct","BlockBouncePct","AvgBlockBouncePct","OtherBouncePct","AvgOtherBouncePct","UnknownBouncePct","AvgUnknownBouncePct","OpenPct","AvgOpenPct","ClickPct","AvgClickPct","ComplaintPct","AvgComplaintPct","UnsubscribePct","AvgUnsubscribePct"];
     var swScore = ["WeeklyScore","SendScore","ComplaintScore","BounceScore","ClickScore","OpenScore","UnsubscribeScore"];
     var weekly = fetchExt(swKey, swBase, swScore, null, ["Sends","AvgSends","Bounces"], swBase.slice(5).concat(swScore), "WeeklyStats", false);
-    var hasScore = extOk && weekly.length > 0;   /* vide = pas de score (comme avant) */
+    var swExt = extOk, swHave = [];
+    if (!weekly.length) {
+      /* Vide sans erreur : WSProxy ne leve rien si la cle est inconnue ou si une colonne n existe pas. On lit la liste des colonnes de la DE pour dire laquelle des deux. */
+      var swFields = [], swWant = swBase.concat(swScore), swMiss = [];
+      try {
+        var swr = new Script.Util.WSProxy().retrieve("DataExtensionField", ["Name"], { Property: "DataExtension.CustomerKey", SimpleOperator: "equals", Value: swKey });
+        if (swr && swr.Results) { for (var sf = 0; sf < swr.Results.length; sf++) { swFields.push(String(swr.Results[sf].Name)); } }
+      } catch (eSf) { warnings.push("sender: cannot read the columns of '" + swKey + "': " + String(eSf.message || eSf)); }
+      if (!swFields.length) {
+        warnings.push("sender: no data extension found with the Customer Key '" + swKey + "' (check the exact Customer Key, not the name; setting sender_weekly_de)");
+      } else {
+        for (var sw = 0; sw < swWant.length; sw++) { if (indexOfStr(swFields, swWant[sw]) >= 0) { swHave.push(swWant[sw]); } else { swMiss.push(swWant[sw]); } }
+        if (indexOfStr(swHave, "WeekEnding") < 0) {
+          warnings.push("sender: '" + swKey + "' has no WeekEnding column. Columns found: " + swFields.join(", "));
+        } else {
+          weekly = fetchAll(swKey, swHave, null, ["Sends","AvgSends","Bounces"], swHave.slice(5));
+          if (swMiss.length) { warnings.push("sender: columns missing in '" + swKey + "' (ignored): " + swMiss.join(", ")); }
+          if (!weekly.length) { warnings.push("sender: '" + swKey + "' exists but contains no rows"); }
+        }
+      }
+    }
+    var hasScore = weekly.length > 0 && (swExt || indexOfStr(swHave, "WeeklyScore") >= 0);   /* vide = pas de score (comme avant) */
     Write(Stringify({ part: "sender", weekly: weekly, hasScore: hasScore, warnings: warnings }));
   } else if (part === "sms") {
     var sms = optional("DASH_SMS_Monthly", ["JourneyName","Month","AssetName","Sent","Messages","UniqueRecipients","Delivered","Bounced"], ["Sent","Messages","UniqueRecipients","Delivered","Bounced"], "DASH_SMS_Monthly");
