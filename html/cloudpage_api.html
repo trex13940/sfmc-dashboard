@@ -277,7 +277,9 @@ try {
           var swFl = [];
           for (var sg = 0; sg < swHave.length; sg++) { var swn = swHave[sg]; if (swn !== "WeekEnding" && swn !== "DateLabel" && swn !== "Sends" && swn !== "AvgSends" && swn !== "Bounces") { swFl.push(swn); } }
           weekly = fetchAll(swKey, swHave, null, ["Sends","AvgSends","Bounces"], swFl);
-          if (swMiss.length) { warnings.push("sender: columns missing in '" + swKey + "' (ignored): " + swMiss.join(", ")); }
+          var swMissKey = [];   /* only the columns that change what is shown: DateLabel, Bounces, Avg* and the score columns (an estimate is then used) are not worth a warning */
+          for (var sm = 0; sm < swMiss.length; sm++) { var smn = swMiss[sm]; if (smn !== "DateLabel" && smn !== "Bounces" && smn.indexOf("Avg") !== 0 && indexOfStr(swScore, smn) < 0) { swMissKey.push(smn); } }
+          if (swMissKey.length) { warnings.push("sender: columns missing in '" + swKey + "' (ignored): " + swMissKey.join(", ")); }
           if (!weekly.length) { warnings.push("sender: '" + swKey + "' exists but contains no rows"); }
         }
       }

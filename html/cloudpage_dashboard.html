@@ -962,7 +962,8 @@ function viewSender(){
     cards('srCards',[]); $('tSr').innerHTML = ''; $('srNote').textContent = ''; return;
   }
   msg.hidden = true;
-  const W = D.sender, cur = W[W.length-1], prv = W.length>1 ? W[W.length-2] : null, est = cur.estimated, fx = v => v==null ? '–' : fx2(v)+' %', inProg = cur.week > new Date(D.generatedMs||Date.now()).toISOString().slice(0,10);   /* the week is still running: its volume is not comparable with a full week */
+  const all = D.sender, last = all[all.length-1], cutD = new Date(last.week+'T00:00:00Z'); cutD.setUTCDate(cutD.getUTCDate()-91);   /* focus: the last 3 months (13 weeks) counted back from the latest week */
+  const cutW = cutD.toISOString().slice(0,10), W = all.filter(w=>w.week>cutW), cur = W[W.length-1], prv = W.length>1 ? W[W.length-2] : null, est = cur.estimated, fx = v => v==null ? '–' : fx2(v)+' %', inProg = cur.week > new Date(D.generatedMs||Date.now()).toISOString().slice(0,10);   /* the week is still running: its volume is not comparable with a full week */
   const dl = (v, p, g) => srRel(v, p, g);
   const sd = dl(cur.score, prv&&prv.score, 'up');
   cards('srCards', [
@@ -996,7 +997,7 @@ function viewSender(){
   ];
   W.forEach(w=>{ w.name = w.week; w.month = ''; });
   renderTable('tSr', keyCols, cols, W, null, {defK:'name'});
-  $('srNote').textContent = 'Source: the data extension WeeklyStats of the SenderRating solution (weeks end on Saturday; the last week is updated at every run of its automation). Sends and bounces cover every send of the account, not only journeys. Opens, clicks and unsubscribes come from a random sample of 5 000 sends per day. Complaints are measured on the domain with the most complaints over 30 days, Gmail excluded (Gmail does not report complaints to Marketing Cloud). Averages cover the previous 60 days. Reference: complaints under 0,1 % and never 0,3 %; bounces under 2 %, 5 % or more risks blocking. '+
+  $('srNote').textContent = 'Source: the data extension WeeklyStats of the SenderRating solution, last 3 months shown (weeks end on Saturday; the last week is updated at every run of its automation). Sends and bounces cover every send of the account, not only journeys. Opens, clicks and unsubscribes come from a random sample of 5 000 sends per day. Complaints are measured on the domain with the most complaints over 30 days, Gmail excluded (Gmail does not report complaints to Marketing Cloud). Averages cover the previous 60 days. Reference: complaints under 0,1 % and never 0,3 %; bounces under 2 %, 5 % or more risks blocking. '+
     (est ? 'The score columns are not present in the data extension: the score shown is an estimate with the same maximum points (volume 30, complaints 30, bounces 20, clicks 10, opens 5, unsubscribes 5), not the official score.' : 'The score and its six components are the ones stored by the solution (maximum: volume 30, complaints 30, bounces 20, clicks 10, opens 5, unsubscribes 5).');
 }
 
