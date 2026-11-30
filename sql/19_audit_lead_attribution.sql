@@ -95,7 +95,9 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                                      AND UPPER(e.Prod + '|' + e.JourneyName) LIKE pm.Value
                                      AND LEN(pm.Value) = (SELECT MAX(LEN(p2.Value)) FROM DASH_Product_Map p2
                                                           WHERE p2.Source = 'EMAIL' AND UPPER(e.Prod + '|' + e.JourneyName) LIKE p2.Value)) j0 ON j0.VersionID = ja.VersionID
-                   WHERE s.EventDate >= '20260731 00:00:00') j
+                   WHERE s.EventDate >= '20260731 00:00:00'
+                     AND s.SubscriberID IN (SELECT sb.SubscriberID FROM _Subscribers sb
+                                            WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260831 16:00:00' AND ld.CreatedDate < '20260930 16:00:00'))) j
                ON j.SubscriberID = sub.SubscriberID
               AND j.EventDate > DATEADD(day, -30, l.CreatedDate)
               AND j.EventDate <= DATEADD(day, 126, l.CreatedDate)) x) u) v) w) y

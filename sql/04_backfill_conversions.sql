@@ -91,12 +91,14 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                                      AND UPPER(e.Prod + '|' + e.JourneyName) LIKE pm.Value
                                      AND LEN(pm.Value) = (SELECT MAX(LEN(p2.Value)) FROM DASH_Product_Map p2
                                                           WHERE p2.Source = 'EMAIL' AND UPPER(e.Prod + '|' + e.JourneyName) LIKE p2.Value)) j0 ON j0.VersionID = ja.VersionID
-                   WHERE s.EventDate >= '20260430 00:00:00') j
+                   WHERE s.EventDate >= '20260430 00:00:00'
+                     AND s.SubscriberID IN (SELECT sb.SubscriberID FROM _Subscribers sb
+                                            WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260531 16:00:00' AND ld.CreatedDate < '20261201 00:00:00'))) j
                ON j.SubscriberID = sub.SubscriberID
               AND j.EventDate > DATEADD(day, -30, l.CreatedDate)
               AND j.EventDate <= DATEADD(day, 126, l.CreatedDate)) x) u) v) w) y
     GROUP BY y.LeadId) z
-LEFT JOIN _Open o ON o.JobID = z.OJob AND o.ListID = z.OList AND o.BatchID = z.OBatch AND o.SubscriberID = z.OSub AND o.IsUnique = 1
-LEFT JOIN _Click c ON c.JobID = z.OJob AND c.ListID = z.OList AND c.BatchID = z.OBatch AND c.SubscriberID = z.OSub AND c.IsUnique = 1
+LEFT JOIN _Open o ON o.JobID = z.OJob AND o.ListID = z.OList AND o.BatchID = z.OBatch AND o.SubscriberID = z.OSub AND o.IsUnique = 1 AND o.EventDate >= '20260430 00:00:00'
+LEFT JOIN _Click c ON c.JobID = z.OJob AND c.ListID = z.OList AND c.BatchID = z.OBatch AND c.SubscriberID = z.OSub AND c.IsUnique = 1 AND c.EventDate >= '20260430 00:00:00'
 LEFT JOIN _Job ojb ON ojb.JobID = z.OJob
 LEFT JOIN _Job cjb ON cjb.JobID = z.CJob

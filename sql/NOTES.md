@@ -138,3 +138,9 @@ Source : les DE `List_Info` (« Information »), `List_Newsletter`, `List_Promo`
 - Correction : toutes les requêtes (01 à 19 et 28) lisent maintenant `_Journey` à travers un nom nettoyé (tabulation, retour à la ligne et espace insécable remplacés par un espace, puis LTRIM / RTRIM). Les filtres, regroupements et clés utilisent le nom propre.
 - À faire après avoir remplacé les requêtes dans Automation Studio : relancer les backfills pour récupérer l'historique manquant : 03 (KPI mensuels), 07 (emails), 09 (liens, en Overwrite), 11 (domaines), 14 (SMS), 04 (conversions) ; 16 (abonnés) si besoin. Les requêtes quotidiennes (01, 06, 08, 10, 13, 28) rattrapent seules les 2 à 3 derniers mois.
 - À éviter : un nom de journey qui commence par un espace ou une tabulation (copier-coller). La correction le tolère, mais mieux vaut le renommer dans Journey Builder.
+
+## Conversions (02 / 04) et audit (19) : optimisation (30/11/2026)
+- Les envois (`_Sent`) ne sont plus lus que pour les abonnés qui sont des leads de la période (`s.SubscriberID IN (... _Subscribers ... Lead_Salesforce_1 ...)`) : un envoi à un abonné qui n'est pas un lead ne pouvait de toute façon jamais être rattaché à un lead (jointure sur l'abonné). Résultats identiques, beaucoup moins de lignes à joindre, trier et fenêtrer.
+- Les jointures sur `_Open` et `_Click` sont limitées aux événements postérieurs à la date de début des envois (une ouverture ou un clic suit toujours l'envoi).
+- Pour relancer 04 par tranches (si le délai de 30 minutes est encore dépassé), changer ensemble les dates de la fenêtre des leads (`WHERE CreatedDate >= ... AND CreatedDate < ...`), la même fenêtre dans le filtre `ld.CreatedDate` du sous-select des envois, et `s.EventDate >= ...` (30 jours avant le début de la fenêtre des leads, laisser sans limite haute). Mode Update : les tranches s'ajoutent sans doublon (clé LeadId).
+
