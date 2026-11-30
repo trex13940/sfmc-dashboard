@@ -1381,8 +1381,8 @@ async function viewAna(){
   const byEmail = group(eRows, r=>[r.EmailName ? parseEmail(r.EmailName).clean : '(unknown)','']);   /* identical emails (versions, PDF, Website...) merged */
   renderTable('tEmail', keyE, kpiCols(), byEmail, byEmail.length>1?tot:null, {defK:'Sends', empty});
   /* links : chargés à la demande */
-  const lc = [{k:'email',l:'Email / link name',v:a=>a.name.toLowerCase(),f:a=>esc(a.name)},{k:'content',l:'Link content',v:a=>'',f:a=>''}];
-  const linkCell = (c,x,i) => i===0 ? `<td class="l ind">↳ ${esc(x.link||'–')}</td>`
+  const lc = [{k:'email',l:'Link name',v:a=>a.name.toLowerCase(),f:a=>esc(a.name)},{k:'content',l:'Language · link content',v:a=>'',f:a=>''}];
+  const linkCell = (c,x,i) => i===0 ? `<td class="l ind">↳ ${esc(x.lang||'n/a')}</td>`
     : `<td class="l"><span title="${esc(x.content)}">${esc(x.content.length>80?x.content.slice(0,80)+'…':x.content||'–')}</span></td>`;
   const lcols = [{k:'uq',l:'Unique clicks',v:a=>a.uq,f:a=>n(a.uq)},{k:'tot',l:'Total clicks',v:a=>a.tot,f:a=>n(a.tot)}];
   const LK = S.j+'|'+S.from+'|'+S.to, LJ = D.linksByJ[LK];
@@ -1396,16 +1396,18 @@ async function viewAna(){
     const m = new Map();
     for (const r of LJ){ if ((r.JourneyName && r.JourneyName!==S.j) || !inMonths(r.Month)) continue;
       let ln=stripParams(r.LinkName), lc=stripParams(r.LinkContent); { const mr = mapLinkName(lc) || mapLinkName(ln); if (mr){ ln = mr.name; lc = mr.pat; } }   /* a rule gives one name and one address (its pattern), so the links of a rule are merged */   /* URLs shown without ?parameters / #anchor; identical links are merged */
-      const en = r.EmailName ? parseEmail(r.EmailName).clean : '', key=en+'|'+ln+'|'+lc; let a=m.get(key);
-      if(!a){ a={email:en,lang:parseEmail(r.EmailName).lang,link:ln,content:lc,uq:0,tot:0}; m.set(key,a); }
+      const lg = (r.EmailName ? parseEmail(r.EmailName).lang : '') || 'n/a', key=ln+'|'+lg+'|'+lc; let a=m.get(key);
+      if(!a){ a={link:ln,lang:lg,content:lc,uq:0,tot:0}; m.set(key,a); }
       a.uq+=r.UniqueClicks; a.tot+=r.TotalClicks; }
-    const byE = new Map();
-    for (const x of m.values()){ let e = byE.get(x.email); if(!e){ e={name:x.email||'(unknown)',lang:x.lang,uq:0,tot:0,links:[]}; byE.set(x.email,e); } e.uq+=x.uq; e.tot+=x.tot; e.links.push(x); if(!e.lang) e.lang=x.lang; }
-    const list=[...byE.values()], lt={uq:list.reduce((s,a)=>s+a.uq,0),tot:list.reduce((s,a)=>s+a.tot,0)};
-    if (!LKINIT.has(LK)){ LKINIT.add(LK); list.forEach(e=>EXP.add('tLinks|'+e.name+'|')); }   /* links are shown expanded the first time */
-    renderTable('tLinks', lc, lcols, list, list.length>1?lt:null, {defK:'uq', childCell:linkCell, children:e=>e.links.map(x=>({...x,name:x.link})), empty:'No link data for this journey (DASH_Link_Monthly).'});
+    /* one row per link name (all emails together); below it the split by language and link content */
+    const byL = new Map();
+    for (const x of m.values()){ const nm = x.link || x.content || '(no name)'; let e = byL.get(nm); if(!e){ e={name:nm,uq:0,tot:0,links:[]}; byL.set(nm,e); } e.uq+=x.uq; e.tot+=x.tot; e.links.push(x); }
+    const list=[...byL.values()], lt={uq:list.reduce((s,a)=>s+a.uq,0),tot:list.reduce((s,a)=>s+a.tot,0)};
+    list.forEach(e=>e.links.sort((p,q)=>p.lang<q.lang?-1:p.lang>q.lang?1:q.uq-p.uq));
+    if (!LKINIT.has(LK)){ LKINIT.add(LK); list.forEach(e=>EXP.add('tLinks|'+e.name+'|')); }   /* shown expanded the first time */
+    renderTable('tLinks', lc, lcols, list, list.length>1?lt:null, {defK:'uq', childCell:linkCell, children:e=>e.links.map(x=>({...x,name:x.lang+'|'+x.content})), empty:'No link data for this journey (DASH_Link_Monthly).'});
   }
-  $('aNote').textContent = "FR / NL are read from the email name (_FR_ / _NL_). Links are grouped by email (click the arrow to show / hide them): unique clicks = first click of a recipient on a link, total clicks = all clicks; attributed to the send month; URLs are shown without their parameters. Same rate definitions as the Journeys tab.";
+  $('aNote').textContent = "FR / NL are read from the email name (_FR_ / _NL_). Links are grouped by link name, all emails together (click the arrow to show / hide the split by language and link content): unique clicks = first click of a recipient on a link, total clicks = all clicks; attributed to the send month; URLs are shown without their parameters. Same rate definitions as the Journeys tab.";
 }
 
 /* ---------- Insights ---------- */
