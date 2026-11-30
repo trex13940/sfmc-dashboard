@@ -634,7 +634,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
         <label>Label<input id="labText" required maxlength="60" size="28" placeholder="Promotional"></label>
         <button type="submit">Add / update</button>
       </form>
-      <table id="tLab"></table>
+      <div id="tLab"></div>
     </section>
     <section class="panel" id="p-link" role="tabpanel" aria-labelledby="tab-link" hidden>
       <h2>Link names</h2>
@@ -804,9 +804,16 @@ function renderCfg(){
   const oth = ST.cfg.filter(r=>!BY[r.key.toLowerCase()] && !isLabel(r) && !isLink(r));
   $('sOth').hidden = !oth.length; $('tOth').innerHTML = '<tbody>'+oth.map(r=>`<tr><td class="k mono">${esc(r.key)}</td><td>${r.secret?'(secret)':esc(r.value)}</td></tr>`).join('')+'</tbody>';
 }
+const LABOPEN = {type:false, product:false};   /* grouped boxes are closed when the tab opens */
 function renderLab(){
   const labs = ST.cfg.filter(isLabel).sort((a,b)=>a.key.localeCompare(b.key)); $('cntLab').textContent = labs.length;
-  $('tLab').innerHTML = '<thead><tr><th>Applies to</th><th>Code</th><th>Label</th><th></th></tr></thead><tbody>'+(labs.length?labs.map(r=>{const m=r.key.match(/^label_(type|product)_(.+)$/i);return `<tr><td>${m[1].toLowerCase()==='type'?'Campaign type':'Product'}</td><td class="k mono">${esc(m[2])}</td><td>${esc(r.value)}</td><td class="actions"><button type="button" class="danger" data-dl="${esc(r.key)}" aria-label="Delete label ${esc(m[2])}">Delete</button></td></tr>`;}).join(''):'<tr><td colspan="4" class="d">No label yet.</td></tr>')+'</tbody>';
+  const GR = [['type','Campaign type'],['product','Product']];
+  $('tLab').innerHTML = GR.map(g=>{
+    const rows = labs.map(r=>({r, m:r.key.match(/^label_(type|product)_(.+)$/i)})).filter(x=>x.m && x.m[1].toLowerCase()===g[0]);
+    return `<details class="grp" data-lg="${g[0]}"${LABOPEN[g[0]]?' open':''}><summary><span class="l">${g[1]}</span><span class="pill">${rows.length}</span></summary>`
+      + (rows.length ? '<table><thead><tr><th>Code</th><th>Label</th><th></th></tr></thead><tbody>'+rows.map(x=>`<tr><td class="k mono">${esc(x.m[2])}</td><td>${esc(x.r.value)}</td><td class="actions"><button type="button" class="danger" data-dl="${esc(x.r.key)}" aria-label="Delete label ${esc(x.m[2])}">Delete</button></td></tr>`).join('')+'</tbody></table>' : '<p class="d" style="padding:12px 16px">No label yet.</p>')
+      + '</details>';
+  }).join('');
 }
 const LINK_EX = [['view.belfiusdirect.be','ReadOnline'],['belfiusdirect.be/*/contactus','ContactUs']];
 const PM_DEFAULT = [['LEAD','PET','PET'],['LEAD','VEH_V2','CAR'],['LEAD','VEH_MO','MOT'],['LEAD','HOM','RENTERS'],['LEAD','OWNER','OWNER'],['LEAD','FEM','FAM'],['LEAD','ASS','ASS'],['LEAD','%UKP%','FUN'],
@@ -874,6 +881,7 @@ delegate($('cfgBox'), 'click', '[data-save]', async b=>{
 delegate($('cfgBox'), 'click', '[data-del]', b=>confirmAct('Remove the row "'+b.dataset.del+'" (the default value will apply) ?','Reset','cfg_delete',{key:b.dataset.del},'row:'+b.dataset.del));
 delegate($('cfgBox'), 'click', '[data-gen]', b=>{ const AL='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a=new Uint8Array(24); crypto.getRandomValues(a); const t=[...a].map(x=>AL[x%AL.length]).join(''); const i=$('c_'+b.dataset.gen); i.value=t; i.select(); say('New key generated: copy it now, then click Save. It is never shown again.'); });
 /* labels, link names, product mapping */
+$('tLab').addEventListener('toggle', e=>{ const d = e.target; if (d.dataset && d.dataset.lg) LABOPEN[d.dataset.lg] = d.open; }, true);
 delegate($('tLab'), 'click', '[data-dl]', b=>confirmAct('Delete the label '+b.dataset.dl+' ?','Delete','cfg_delete',{key:b.dataset.dl}));
 delegate($('tLink'), 'click', '[data-ld]', b=>confirmAct('Delete this link rule ?','Delete','link_delete',{key:b.dataset.ld}));
 delegate($('pmBox'), 'click', '[data-pr]', b=>{ const [s,v,g] = JSON.parse(b.dataset.pr); confirmAct('Remove '+v+' ('+s+') from the group '+g+' ?','Remove','pm_remove',{source:s,value:v,group:g}); });
@@ -899,7 +907,7 @@ $('fLink').onsubmit = async e=>{ e.preventDefault(); if (await act('link_set',{p
 $('lkEx').onclick = async ()=>{ for (const [p,n] of LINK_EX) if (!(await act('link_set',{pattern:p,name:n}))) break; };
 $('fProd').onsubmit = async e=>{ e.preventDefault(); if (await act('pm_add',{source:$('pmSrc').value,value:$('pmVal').value,group:$('pmGrp').value})){ $('pmVal').value=''; $('pmVal').focus(); } };
 $('pmSeed').onclick = ()=>act('pm_seed',{rows:PM_DEFAULT});
-$('fLab').onsubmit = async e=>{ e.preventDefault(); if (await act('cfg_set',{key:'label_'+$('labKind').value+'_'+$('labCode').value.trim(),value:$('labText').value})){ $('labCode').value=''; $('labText').value=''; $('labCode').focus(); } };
+$('fLab').onsubmit = async e=>{ e.preventDefault(); if (await act('cfg_set',{key:'label_'+$('labKind').value+'_'+$('labCode').value.trim(),value:$('labText').value})){ LABOPEN[$('labKind').value] = true; renderLab(); $('labCode').value=''; $('labText').value=''; $('labCode').focus(); } };
 (async()=>{
   const gate=(t,x)=>{ $('gate').hidden=false; $('gateTitle').textContent=t; $('gateText').textContent=x; };
   try{
