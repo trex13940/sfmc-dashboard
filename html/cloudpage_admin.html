@@ -21,8 +21,11 @@ function loadConfig() {
     }
     if (!n) cfgDiag += "WSProxy: 0 rows; ";
   } catch (e1) { cfgDiag += "WSProxy error: " + e1 + "; "; }
-  if (!CFG.token) {
-    try { var t = trim(Platform.Function.Lookup(CFG_DE_NAME, "Value", "ConfigKey", "token")); if (t) CFG.token = t; } catch (e2) { cfgDiag += "Lookup error: " + e2 + "; "; }
+  if (!n) {   /* WSProxy n a rien lu : repli Lookup sur les cles d acces */
+    var kl = ["token", "medium_token", "basic_token", "admin_token"];
+    for (var ki = 0; ki < kl.length; ki++) {
+      try { var t = trim(Platform.Function.Lookup(CFG_DE_NAME, "Value", "ConfigKey", kl[ki])); if (t) CFG[kl[ki]] = t; } catch (e2) { cfgDiag += "Lookup error: " + e2 + "; "; }
+    }
   }
 }
 function cfgv(key, def) { var v = CFG[key]; return (v === undefined || v === "") ? def : v; }
@@ -107,8 +110,12 @@ var LOG_DE = cfgv("admin_log_de", "DASH_Admin_Log");
 var PM_DE_KEY = cfgv("product_map_de", "DASH_Product_Map"), PM_DE_NAME = cfgv("product_map_name", PM_DE_KEY);
 var JM_DE_KEY = cfgv("journey_map_de", "DASH_Journey_Map"), JM_DE_NAME = cfgv("journey_map_name", JM_DE_KEY);
 var PM_SOURCES = { EMAIL: 1, LEAD: 1, CONTRACT: 1 };
-var SECRET_KEYS = { token: 1, admin_token: 1 };
-var PROTECTED_KEYS = { token: 1, admin_token: 1, api_url: 1 };   /* ne peuvent pas etre supprimees depuis la page */
+var SECRET_KEYS = { token: 1, basic_token: 1, medium_token: 1, admin_token: 1 };
+var PROTECTED_KEYS = { admin_token: 1, api_url: 1 };   /* token (ancienne cle unique) peut etre supprimee une fois medium_token en place */
+var TOKEN_KEYS = ["basic_token", "medium_token", "admin_token"];
+var TAB_IDS = ["hl", "journeys", "cats", "conv", "ana", "ins", "reco", "alerts", "sms"];   /* onglets du dashboard, meme liste que l API */
+var PERM_ROLES = ["basic", "medium", "admin"];
+function indexOfStr(a, v) { for (var i = 0; i < a.length; i++) { if (a[i] === v) { return i; } } return -1; }   
 
 function rowsOf(deKey, cols) {
   var prox = new Script.Util.WSProxy(), obj = "DataExtensionObject[" + deKey + "]", out = [];
@@ -319,7 +326,8 @@ var CFG_RULES = {
   audience_dist_de: { t: "name" }, contact_geo_de: { t: "name" }, publist_snapshot_de: { t: "name" }, publist_monthly_de: { t: "name" }, admin_log_de: { t: "name" },
   link_budget_ms: { t: "int", min: 1000, max: 25000 }, alert_drop_pct: { t: "int", min: 1, max: 100 },
   alert_min_sends: { t: "int", min: 0, max: 10000000 }, reco_min_sends: { t: "int", min: 1, max: 10000000 }, reco_min_leads: { t: "int", min: 1, max: 100000 }, reco_gap_pt: { t: "int", min: 1, max: 50 }, alert_min_days: { t: "int", min: 1, max: 28 },
-  asset_strip_extra: { t: "text", max: 200 }, token: { t: "secret" }, admin_token: { t: "secret" }
+  asset_strip_extra: { t: "text", max: 200 }, token: { t: "secret" }, basic_token: { t: "secret" }, medium_token: { t: "secret" }, admin_token: { t: "secret" },
+  admin_url: { t: "url" }, perm_basic: { t: "tabs" }, perm_medium: { t: "tabs" }, perm_admin: { t: "tabs" }
 };
 /* regle de nom de lien : motif, separateur, nom. Motif en minuscules, sans protocole ; le motif le plus long gagne (cote navigateur) */
 var LSEP = " " + String.fromCharCode(61, 62) + " ";   /* separateur motif / nom */
@@ -348,6 +356,12 @@ function linkRules() {
   return out;
 }
 /* retourne { key, value } nettoyes, ou { error } */
+function normTabs(v) {   /* liste d ids connus, sans doublon, dans l ordre des onglets */
+  var src = {}, p = (typeof v === "string") ? v.split(",") : (v || []), out = [], i;
+  for (i = 0; i < p.length; i++) { src[trim(p[i]).toLowerCase()] = 1; }
+  for (i = 0; i < TAB_IDS.length; i++) { if (src[TAB_IDS[i]] === 1) { out.push(TAB_IDS[i]); } }
+  return out;
+}
 function validateCfg(rawKey, rawValue) {
   var key = trim(rawKey), value = trim(rawValue), lk = key.toLowerCase(), rule = CFG_RULES[lk];
   var kind = "", code = "";
@@ -368,7 +382,13 @@ function validateCfg(rawKey, rawValue) {
     return { key: lk, value: pat + LSEP + nm };
   }
   if (!rule) return { error: "unknown setting: " + key };
-  if (rule.t === "url") { if (!/^https:\/\/[^\s<>"']+$/.test(value) || value.length > 200) return { error: "api_url must be an https:// address (max 200 characters)" }; return { key: lk, value: value }; }
+  if (rule.t === "url") { if (!/^https:\/\/[^\s<>"']+$/.test(value) || value.length > 200) return { error: key + " must be an https:// address (max 200 characters)" }; return { key: lk, value: value }; }
+  if (rule.t === "tabs") {
+    var tl = normTabs(value);
+    if (value && value !== "-" && !tl.length) return { error: "unknown tab in the list" };
+    if (lk === "perm_basic" && !tl.length) return { error: "the basic role needs at least one tab" };
+    return { key: lk, value: tl.length ? tl.join(",") : "-" };   /* "-" = aucun onglet en plus de ceux du role inferieur (vide = valeur par defaut) */
+  }
   if (rule.t === "name") { if (!/^[A-Za-z0-9_.\- ]{1,100}$/.test(value)) return { error: "a data extension name or key: letters, digits, space, _ . - (max 100)" }; return { key: lk, value: value }; }
   if (rule.t === "int") {
     if (!/^\d{1,9}$/.test(value)) return { error: "a whole number is expected" };
@@ -436,9 +456,32 @@ function handlePost() {
       var v = validateCfg(req.key, req.value);
       if (v.error) return { error: v.error };
       if (v.key === "ip_de_key") { var g1 = checkIpDe(v.value); if (g1) return { error: g1 }; }
+      if (indexOfStr(TOKEN_KEYS, v.key) >= 0) {   /* deux roles ne peuvent pas partager la meme cle */
+        var cr = readCfgRows();
+        for (var ci = 0; ci < cr.length; ci++) { var ck = cr[ci].key.toLowerCase(); if (ck !== v.key && (indexOfStr(TOKEN_KEYS, ck) >= 0) && cr[ci].value === v.value) { return { error: "this key is already used by the " + ck.replace("_token", "") + " role: each role needs its own key" }; } }
+      }
       upsertCfg(v.key, v.value);
       logAdmin("cfg_set", v.key, SECRET_KEYS[v.key] === 1 ? "(secret)" : v.value);
       return reply(cfgPart({}), "Saved: " + v.key);
+    }
+    if (a === "perm_set") {   /* droits d acces : onglets par role (basic / medium / admin) */
+      var pv = {}, pi;
+      for (pi = 0; pi < PERM_ROLES.length; pi++) {
+        var pr = PERM_ROLES[pi], pl = req[pr];
+        if (pl !== undefined && !(pl instanceof Array)) { return { error: "invalid tab list for " + pr }; }
+        var nl = normTabs(pl || []);
+        if (pl && pl.length !== nl.length) { return { error: "unknown tab in the list of " + pr }; }
+        if (pr === "basic" && !nl.length) { return { error: "the basic role needs at least one tab" }; }
+        pv[pr] = nl.length ? nl.join(",") : "-";
+      }
+      for (pi = 0; pi < PERM_ROLES.length; pi++) { upsertCfg("perm_" + PERM_ROLES[pi], pv[PERM_ROLES[pi]]); }
+      logAdmin("perm_set", "perm_*", "basic=" + pv.basic + " medium=" + pv.medium + " admin=" + pv.admin);
+      return reply(cfgPart({}), "Access rights saved");
+    }
+    if (a === "perm_reset") {
+      for (var pj = 0; pj < PERM_ROLES.length; pj++) { deleteCfg("perm_" + PERM_ROLES[pj]); }
+      logAdmin("perm_reset", "perm_*", "");
+      return reply(cfgPart({}), "Access rights back to the defaults");
     }
     if (a === "cfg_delete") {
       var dk = trim(req.key), dlk = dk.toLowerCase();
@@ -566,6 +609,8 @@ button.danger{font-size:.8rem;padding:0 14px;border-radius:20px;background:var(-
 .grp[open]>summary::before{transform:rotate(90deg)}
 .grp>summary .l{flex:1}
 .grpbody{padding:12px 16px 4px}
+#tPerm th.c,#tPerm td.c{text-align:center;width:90px}
+#tPerm input{height:auto;min-width:0;width:18px}
 .srow{display:grid;grid-template-columns:minmax(200px,1.2fr) minmax(220px,1fr) 160px;gap:10px 16px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
 .srow .sl b{display:block}.srow .sl .d{display:block;margin-top:1px;line-height:1.3}
 .srow.custom .sl b::after{content:"custom";margin-left:8px;font-size:.65rem;font-weight:700;color:var(--tx-red);border:1px solid var(--pink-mid);border-radius:8px;padding:0 6px;vertical-align:middle}
@@ -697,8 +742,11 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* known settings : key, label, description, default, type */
 const SCHEMA = [
-  {k:'token',          l:'Dashboard access key',   d:'Value of ?k= in the dashboard link. Share the new link after changing it.', secret:true},
-  {k:'admin_token',    l:'Admin access key',       d:'Value of ?k= in the link of this page. Changing it changes this page\'s link.', secret:true},
+  {k:'basic_token',   l:'Basic access key',       d:'Value of ?k= in the dashboard link of the basic role (only the tabs ticked for Basic below). Share the link after setting or changing it.', secret:true},
+  {k:'medium_token',  l:'Medium access key',      d:'Value of ?k= in the dashboard link of the medium role (the basic tabs plus those ticked for Medium). This was the single dashboard key ("token").', secret:true},
+  {k:'admin_token',   l:'Admin access key',       d:'Value of ?k= for the admin role: every tab, a direct link to this page in the dashboard, and the link of this page itself. Changing it changes this page\'s link.', secret:true},
+  {k:'token',         l:'Old dashboard key (legacy)', d:'Previous single key. It still works as the medium key while medium_token is not set. Delete it once medium_token is set.', secret:true, legacy:true},
+  {k:'admin_url',     l:'Admin page URL',         d:'Published URL of this administration page (https://...). The admin role gets an Admin button in the dashboard header that opens it with the same key.', def:'(none: no button)'},
   {k:'api_url',        l:'API CloudPage URL',      d:'Published URL of the API CloudPage (cloudpage_api.html).', def:'(required)'},
   {k:'alert_drop_pct', l:'Alert threshold (%)',    d:'Volume drop (in %) that triggers an alert (1 - 100).', def:'15', type:'number'},
   {k:'alert_min_sends',l:'Alert minimum sends',    d:'Journeys with more sends than this last month are monitored.', def:'500', type:'number'},
@@ -724,7 +772,8 @@ const SCHEMA = [
   {k:'admin_log_de',   l:'Admin log DE',           d:'Customer Key of the change log data extension.', def:'DASH_Admin_Log'}
 ];
 const GROUPS = [
-  {id:'keys', t:'Access keys', items:['token','admin_token']},
+  {id:'keys', t:'Access keys', items:['basic_token','medium_token','admin_token','token']},
+  {id:'access', t:'Access management', items:['admin_url'], access:true},
   {id:'dash', t:'Dashboard settings', items:['api_url','alert_drop_pct','alert_min_sends','alert_min_days','reco_min_sends','reco_min_leads','reco_gap_pt','asset_strip_extra']},
   {id:'de',   t:'Data extension names (advanced)', items:['ip_de_key','ip_de_name','link_de_name','link_de_key','link_budget_ms','audience_dist_de','contact_geo_de','publist_snapshot_de','publist_monthly_de','product_map_de','product_map_name','journey_map_de','journey_map_name','sender_weekly_de','admin_log_de']}
 ];
@@ -732,7 +781,7 @@ const TABS = ['cfg','ip','lab','link','jn','prod'], BY = Object.create(null);
 SCHEMA.forEach(s=>BY[s.k]=s);
 const maskIp = v => { const s = String(v||''), m = s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(\/\d+)?$/); if (m) return 'xxx.xxx.'+m[3]+'.'+m[4]+(m[5]||''); const g = s.split(':'); return g.length>2 ? 'xxxx:xxxx:...:'+g[g.length-1] : s; };
 let ST = {ips:[], cfg:[], yourIp:'', pmap:[], pmapErr:'', jmap:[], jmapErr:''}, JNFILTER = '', JNSHOW = 'all', JNSEL = new Set(), FILTER = '', FOCUS = null, IPFILTER = '', IPSEL = new Set(), IPSHOWN = [], JNSHOWN = [];
-const OPEN = {keys:false, dash:false, de:false};   /* every box is closed when the page opens */
+const OPEN = {keys:false, access:false, dash:false, de:false};   /* every box is closed when the page opens */
 /* native modal <dialog>: focus lands on Cancel (the safe action), Esc cancels, focus returns to the button that opened it */
 function ask(text, okLabel){
   return new Promise(resolve=>{
@@ -783,8 +832,28 @@ function renderIp(){
     (shown.length ? shown.map(x=>`<tr><td><input type="checkbox" data-sel="${esc(x.ip)}" aria-label="Select ${esc(maskIp(x.ip))}"${IPSEL.has(x.ip)?' checked':''}></td><td class="k mono" style="white-space:nowrap">${esc(maskIp(x.ip))}${x.you?' <span class="pill ok">you</span>':''}</td><td class="d">${esc(x.desc)}</td><td class="actions"><button type="button" class="ghostx" data-rm="${esc(x.ip)}" aria-label="Remove ${esc(maskIp(x.ip))}" title="Remove">&times;</button></td></tr>`).join('') : '<tr><td colspan="4" class="d">'+(ST.ips.length ? 'No address matches the search.' : 'The list is empty: nobody can open the dashboard.')+'</td></tr>')+'</tbody>';
   ipBulkUi();
 }
+/* access management : which dashboard tabs each role opens. A role also gets the tabs of the lower roles (basic <= medium <= admin). */
+const DTABS = [['hl','Highlights'],['journeys','Journeys'],['cats','Categories'],['conv','Conversions (leads)'],['ana','Journey analysis'],['ins','Insights'],['reco','Recommendations'],['alerts','Alerts'],['sms','SMS']];
+const PROLES = [['basic','Basic'],['medium','Medium'],['admin','Admin']];
+let PERM = null, PERMDIRTY = false;
+function permFromCfg(){
+  const all = DTABS.map(t=>t[0]), def = {basic:['hl','journeys','cats'], medium:all, admin:all}, cur = {}, out = {};
+  ST.cfg.forEach(r=>cur[r.key.toLowerCase()] = r.value);
+  PROLES.forEach(([r])=>{ const v = cur['perm_'+r]; if (v==='-') out[r] = new Set(); else { const l = (v||'').split(',').map(x=>x.trim()).filter(x=>all.includes(x)); out[r] = new Set(l.length ? l : def[r]); } });
+  return out;
+}
+const permEff = role => { const s = new Set(PERM.basic); if (role!=='basic') PERM.medium.forEach(x=>s.add(x)); if (role==='admin') PERM.admin.forEach(x=>s.add(x)); return s; };
+function accessHtml(){
+  if (!PERM || !PERMDIRTY) PERM = permFromCfg();
+  const eff = {basic:permEff('basic'), medium:permEff('medium'), admin:permEff('admin')}, low = {basic:new Set(), medium:eff.basic, admin:eff.medium};
+  const rows = DTABS.map(([id,l])=>`<tr><td>${esc(l)}</td>`+PROLES.map(([r,rl])=>{ const inh = low[r].has(id); return `<td class="c"><input type="checkbox" data-perm="${r}|${id}" aria-label="${esc(rl)} role: ${esc(l)}"${eff[r].has(id)?' checked':''}${inh?' disabled':''}></td>`; }).join('')+`</tr>`).join('');
+  return `<div class="grpbody"><p class="d">Tick the dashboard tabs each role can open. A role always has the tabs of the roles below it (greyed, ticked). The admin role also gets the Admin button. The rights are enforced by the API, not only in the page.</p>`+
+    `<table id="tPerm"><thead><tr><th>Tab</th>${PROLES.map(([r,l])=>`<th class="c">${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`+
+    `<div class="row" style="margin:12px 0"><button type="button" data-permsave>Save access rights</button> <button type="button" class="sec" data-permreset>Back to defaults</button>${PERMDIRTY?' <span class="pill">unsaved changes</span>':''}</div></div>`;
+}
 function settingRow(s, r){
   const id = 'c_'+s.k;
+  if (s.legacy) return `<div class="srow" data-row="${s.k}"><div class="sl"><b>${esc(s.l)}</b><span class="d">${esc(s.d)}</span></div><div class="sv"><span class="pill ok">set</span></div><div class="sa"><button type="button" class="danger" data-del="${s.k}">Delete</button></div></div>`;
   const field = s.secret
     ? `<span class="pill ${r?'ok':''}">${r?'set':'not set'}</span><div class="keyin"><input id="${id}" class="mono" type="text" autocomplete="off" placeholder="new key (16-64 characters)" size="26" maxlength="64" aria-label="New value for ${esc(s.l)}"> <button type="button" class="sec" data-gen="${s.k}">Generate</button></div>`
     : `<input id="${id}" class="w" ${s.type==='number'?'type="number"':'type="text"'} value="${esc(r?r.value:'')}" placeholder="${esc(s.def?'Default: '+s.def:'')}" maxlength="200" aria-label="${esc(s.l)}">`;
@@ -795,13 +864,13 @@ function renderCfg(){
   const cur = {}; ST.cfg.forEach(r=>cur[r.key.toLowerCase()]=r);
   const f = FILTER.trim().toLowerCase();
   const html = GROUPS.map(g=>{
-    const items = g.items.map(k=>BY[k]).filter(s=>!f || (s.l+' '+s.k+' '+s.d).toLowerCase().includes(f));
-    if (!items.length) return '';
+    const items = g.items.map(k=>BY[k]).filter(s=>(!s.legacy || cur[s.k]) && (!f || (s.l+' '+s.k+' '+s.d+(g.access?' access rights role permission tab':'')).toLowerCase().includes(f)));
+    if (!items.length && !(g.access && (!f || 'access rights role permission tab management'.includes(f)))) return '';
     const custom = g.items.filter(k=>cur[k]&&!BY[k].secret).length;
-    return `<details class="grp" data-g="${g.id}"${(OPEN[g.id]||f)?' open':''}><summary><span class="l">${esc(g.t)}</span>${custom?`<span class="pill">${custom} customised</span>`:''}</summary>${items.map(s=>settingRow(s,cur[s.k])).join('')}</details>`;
+    return `<details class="grp" data-g="${g.id}"${(OPEN[g.id]||f)?' open':''}><summary><span class="l">${esc(g.t)}</span>${custom?`<span class="pill">${custom} customised</span>`:''}</summary>${g.access?accessHtml():''}${items.map(s=>settingRow(s,cur[s.k])).join('')}</details>`;
   }).join('');
   $('cfgBox').innerHTML = html || '<p class="d">No setting matches this filter.</p>';
-  const oth = ST.cfg.filter(r=>!BY[r.key.toLowerCase()] && !isLabel(r) && !isLink(r));
+  const oth = ST.cfg.filter(r=>!BY[r.key.toLowerCase()] && !isLabel(r) && !isLink(r) && !/^perm_(basic|medium|admin)$/i.test(r.key));
   $('sOth').hidden = !oth.length; $('tOth').innerHTML = '<tbody>'+oth.map(r=>`<tr><td class="k mono">${esc(r.key)}</td><td>${r.secret?'(secret)':esc(r.value)}</td></tr>`).join('')+'</tbody>';
 }
 const LABOPEN = {type:false, product:false};   /* grouped boxes are closed when the tab opens */
@@ -878,7 +947,21 @@ delegate($('cfgBox'), 'click', '[data-save]', async b=>{
   const k=b.dataset.save, v=$('c_'+k).value.trim(); if(!v){ say('Enter a value first (use Reset to go back to the default).', true); return; }
   FOCUS = 'save:'+k; const ok = await act('cfg_set',{key:k,value:v}); if (ok && k==='admin_token'){ adminKey=v; say('Admin key changed: use the new key in the link of this page from now on.'); }
 });
-delegate($('cfgBox'), 'click', '[data-del]', b=>confirmAct('Remove the row "'+b.dataset.del+'" (the default value will apply) ?','Reset','cfg_delete',{key:b.dataset.del},'row:'+b.dataset.del));
+$('cfgBox').addEventListener('change', e=>{
+  const c = e.target; if (!c.dataset || !c.dataset.perm) return;
+  const [r,id] = c.dataset.perm.split('|');
+  if (c.checked) PERM[r].add(id);
+  else { if (r==='basic' && PERM.basic.size<=1){ c.checked = true; say('The basic role needs at least one tab.', true); return; } PERM[r].delete(id); }
+  PERMDIRTY = true; FOCUS = null; const y = window.scrollY; renderCfg(); window.scrollTo(0,y);
+  const n = document.querySelector('[data-perm="'+c.dataset.perm+'"]'); if (n) n.focus();
+});
+delegate($('cfgBox'), 'click', '[data-permsave]', async ()=>{
+  const ok = await act('perm_set',{basic:[...PERM.basic],medium:[...PERM.medium],admin:[...PERM.admin]}); if (ok){ PERMDIRTY = false; renderCfg(); }
+});
+delegate($('cfgBox'), 'click', '[data-permreset]', async ()=>{
+  const ok = await act('perm_reset',{}); if (ok){ PERMDIRTY = false; renderCfg(); }
+});
+delegate($('cfgBox'), 'click', '[data-del]', b=>b.dataset.del==='token' ? confirmAct('Delete the old dashboard key ("token") ? Links that still use it stop working once medium_token is set.','Delete','cfg_delete',{key:'token'},'row:token') : confirmAct('Remove the row "'+b.dataset.del+'" (the default value will apply) ?','Reset','cfg_delete',{key:b.dataset.del},'row:'+b.dataset.del));
 delegate($('cfgBox'), 'click', '[data-gen]', b=>{ const AL='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a=new Uint8Array(24); crypto.getRandomValues(a); const t=[...a].map(x=>AL[x%AL.length]).join(''); const i=$('c_'+b.dataset.gen); i.value=t; i.select(); say('New key generated: copy it now, then click Save. It is never shown again.'); });
 /* labels, link names, product mapping */
 $('tLab').addEventListener('toggle', e=>{ const d = e.target; if (d.dataset && d.dataset.lg) LABOPEN[d.dataset.lg] = d.open; }, true);

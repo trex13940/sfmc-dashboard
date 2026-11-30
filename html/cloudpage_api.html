@@ -40,7 +40,7 @@ function fetchAll(deKey, cols, filter, nums, floats) {
 var CFG_DE_KEY = "DASH_Config", CFG_DE_NAME = "DASH_Config";
 var CFG = {}, cfgDiag = "";
 /* seules les cles lues par ce fichier sont conservees */
-var CFG_WANT = { "token":1, "ip_de_key":1, "ip_de_name":1, "link_de_name":1, "link_de_key":1, "link_budget_ms":1, "audience_dist_de":1, "contact_geo_de":1, "publist_snapshot_de":1, "publist_monthly_de":1, "sender_weekly_de":1 };
+var CFG_WANT = { "token":1, "basic_token":1, "medium_token":1, "admin_token":1, "perm_basic":1, "perm_medium":1, "perm_admin":1, "admin_url":1, "ip_de_key":1, "ip_de_name":1, "link_de_name":1, "link_de_key":1, "link_budget_ms":1, "audience_dist_de":1, "contact_geo_de":1, "publist_snapshot_de":1, "publist_monthly_de":1, "sender_weekly_de":1 };
 function trim(s) { return String(s === null || s === undefined ? "" : s).replace(/^\s+|\s+$/g, ""); }
 function loadConfig() {
   var n = 0;
@@ -58,8 +58,11 @@ function loadConfig() {
     if (!n) cfgDiag += "WSProxy: 0 rows; ";
   } catch (e1) { cfgDiag += "WSProxy error: " + e1 + "; "; }
   /* repli Lookup seulement si le token n a pas ete lu */
-  if (!CFG.token) {
-    try { var t = trim(Platform.Function.Lookup(CFG_DE_NAME, "Value", "ConfigKey", "token")); if (t) CFG.token = t; } catch (e2) { cfgDiag += "Lookup error: " + e2 + "; "; }
+  if (!n) {   /* WSProxy n a rien lu : repli Lookup sur les cles d acces */
+    var kl = ["token", "medium_token", "basic_token", "admin_token"];
+    for (var ki = 0; ki < kl.length; ki++) {
+      try { var t = trim(Platform.Function.Lookup(CFG_DE_NAME, "Value", "ConfigKey", kl[ki])); if (t) CFG[kl[ki]] = t; } catch (e2) { cfgDiag += "Lookup error: " + e2 + "; "; }
+    }
   }
 }
 function cfgv(key, def) { var v = CFG[key]; return (v === undefined || v === "") ? def : v; }
@@ -197,18 +200,56 @@ function fetchExt(deKey, base, extra, filter, nums, floats, label, strict) {
   return rows;
 }
 
+/* ====== ROLES : trois cles (basic / medium / admin), chacune ouvre un jeu d onglets ======
+   Les droits sont appliques ICI (par partie de donnees), pas seulement dans le navigateur. basic <= medium <= admin (un role inclut les onglets du role inferieur).
+   Par defaut : basic = hl, journeys, cats ; medium et admin = tous les onglets. DASH_Config : perm_basic / perm_medium / perm_admin = ids separes par des virgules. */
+var TAB_IDS = ["hl", "journeys", "cats", "conv", "ana", "ins", "reco", "alerts", "sms"];
+var PART_TABS = { core: ["hl", "journeys", "cats", "conv", "ana", "ins", "reco", "alerts"], daily: ["hl"], sender: ["hl", "ins", "reco"], email: ["journeys", "conv", "ana", "reco"],
+                  domain: ["ins", "reco"], conv: ["conv", "reco"], audience: ["ins", "reco"], sms: ["sms"], links: ["ana"] };
+function parseTabs(v) {
+  var out = [], p = String(v === undefined || v === null ? "" : v).split(",");
+  for (var i = 0; i < p.length; i++) { var t = trim(p[i]).toLowerCase(); if (t && indexOfStr(TAB_IDS, t) >= 0 && indexOfStr(out, t) < 0) { out.push(t); } }
+  return out;
+}
+function permOf(role) {
+  if (CFG["perm_" + role] === "-") { return []; }   /* "-" : aucun onglet en plus de ceux du role inferieur */
+  var l = parseTabs(CFG["perm_" + role]);
+  if (l.length) { return l; }
+  return role === "basic" ? ["hl", "journeys", "cats"] : TAB_IDS.slice(0);
+}
+function roleTabs(role) {   /* effectifs : un role inclut les onglets des roles inferieurs */
+  var b = permOf("basic"), m = permOf("medium"), a = permOf("admin"), set = b.slice(0), i, src = role === "basic" ? [] : role === "medium" ? m : m.concat(a);
+  for (i = 0; i < src.length; i++) { if (indexOfStr(set, src[i]) < 0) { set.push(src[i]); } }
+  var out = []; for (i = 0; i < TAB_IDS.length; i++) { if (indexOfStr(set, TAB_IDS[i]) >= 0) { out.push(TAB_IDS[i]); } }
+  return out;
+}
+function partAllowed(part, tabs) {
+  var need = PART_TABS[part] || PART_TABS.core;
+  for (var i = 0; i < need.length; i++) { if (indexOfStr(tabs, need[i]) >= 0) { return true; } }
+  return false;
+}
+function roleOfKey(k) {
+  var tA = CFG.admin_token || "", tM = (CFG.medium_token !== undefined) ? CFG.medium_token : (CFG.token || ""), tB = CFG.basic_token || "";   /* token = ancienne cle unique, lue comme medium tant que medium_token n existe pas */
+  if (!k) { return ""; }
+  if (tA && k === tA) { return "admin"; }
+  if (tM && k === tM) { return "medium"; }
+  if (tB && k === tB) { return "basic"; }
+  return "";
+}
+var role = "", roleTabList = [];
 try {
   /* Auth minimale : ?k=<token> comparé à DASH_Config (ConfigKey='token') ; part = core | links | audience | sms */
   if (!ipOk) { Write(Stringify({ error: "forbidden" })); throw "STOP"; }
   var k = trim(Platform.Request.GetQueryStringParameter("k"));
   var part = trim(Platform.Request.GetQueryStringParameter("part")) || "core";
-  var ref = CFG.token || "";
   var why = "";
+  role = roleOfKey(k);
   if (!k) why = "no ?k= in the URL";
-  else if (!ref) why = "token not found in DASH_Config (check key/name, ConfigKey='token')";
-  else if (k !== ref) why = "token mismatch";
+  else if (!CFG.admin_token && !CFG.medium_token && !CFG.basic_token && !CFG.token) why = "no access key found in DASH_Config (check key/name: basic_token, medium_token, admin_token)";
+  else if (!role) why = "token mismatch";
+  if (!why) { roleTabList = roleTabs(role); if (PART_TABS[part] && part !== "core" && !partAllowed(part, roleTabList)) { why = "forbidden: your access level does not include this data"; } }
   if (why) {
-    Write(Stringify({ error: "unauthorized: " + why + (cfgDiag ? " [" + cfgDiag + "]" : "") }));
+    Write(Stringify({ error: (why.indexOf("forbidden") === 0 ? "" : "unauthorized: ") + why + (why.indexOf("forbidden") === 0 || !cfgDiag ? "" : " [" + cfgDiag + "]") }));
   } else if (part === "links") {
     /* links : une journey et une période par appel (&j=<JourneyName>&from=yyyy-mm&to=yyyy-mm) pour rester sous le temps maximum de la CloudPage */
     var jn = trim(Platform.Request.GetQueryStringParameter("j"));
@@ -293,14 +334,17 @@ try {
     /* core = KPI par journey seulement : leads, emails et domaines sont lus par des requetes separees (&part=conv|email|domain), chacune avec sa propre limite de temps */
     var kpiBase = ["JourneyName","Month","Category","Sends","Bounces","Opens","UniqueClicks","Unsubscribes","Complaints"], kpiNums = ["Sends","Bounces","Opens","UniqueClicks","Unsubscribes","Complaints"];
     /* repli sans HardBounces : DE creee avant la separation hard / soft */
-    var kpi = fetchExt("DASH_Journey_KPI_Monthly", kpiBase, ["HardBounces"], null, kpiNums.concat(["HardBounces"]), null, "", true);
+    var coreOk = partAllowed("core", roleTabList), kpi = [];   /* un role qui n a que l onglet SMS ne recoit aucun KPI de journey */
+    if (coreOk) { kpi = fetchExt("DASH_Journey_KPI_Monthly", kpiBase, ["HardBounces"], null, kpiNums.concat(["HardBounces"]), null, "", true); }
     /* regroupement des journeys (DASH_Journey_Map, ecrite par la page d administration) : seules les lignes avec un alias */
     var jmap = {}, jmCount = 0;
     try {
-      var jmRows = fetchAll(cfgv("journey_map_de", "DASH_Journey_Map"), ["JourneyName", "Alias"]);
+      var jmRows = !coreOk ? [] : fetchAll(cfgv("journey_map_de", "DASH_Journey_Map"), ["JourneyName", "Alias"]);
       for (var jmI = 0; jmI < jmRows.length; jmI++) { var jmN = trim(jmRows[jmI].JourneyName), jmA = trim(jmRows[jmI].Alias); if (jmN && jmA) { jmap[jmN] = jmA; jmCount++; } }
     } catch (eJm) { jmap = {}; jmCount = 0; }
-    Write(Stringify({ generatedMs: new Date().getTime(), kpi: kpi, jmap: jmap, warnings: warnings }));
+    var okParts = [];
+    for (var pk in PART_TABS) { if (pk !== "core" && partAllowed(pk, roleTabList)) { okParts.push(pk); } }
+    Write(Stringify({ generatedMs: new Date().getTime(), kpi: kpi, jmap: jmap, role: role, tabs: roleTabList, parts: okParts, adminUrl: role === "admin" ? cfgv("admin_url", "") : "", warnings: warnings }));
   }
 } catch (e) {
   if (e !== "STOP") { Write(Stringify({ error: String(e.message || e) })); }

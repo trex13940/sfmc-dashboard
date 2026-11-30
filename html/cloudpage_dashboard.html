@@ -21,8 +21,11 @@ function loadConfig() {
     }
     if (!n) cfgDiag += "WSProxy: 0 rows; ";
   } catch (e1) { cfgDiag += "WSProxy error: " + e1 + "; "; }
-  if (!CFG.token) {
-    try { var t = trim(Platform.Function.Lookup(CFG_DE_NAME, "Value", "ConfigKey", "token")); if (t) CFG.token = t; } catch (e2) { cfgDiag += "Lookup error: " + e2 + "; "; }
+  if (!n) {   /* WSProxy n a rien lu : repli Lookup sur les cles d acces */
+    var kl = ["token", "medium_token", "basic_token", "admin_token"];
+    for (var ki = 0; ki < kl.length; ki++) {
+      try { var t = trim(Platform.Function.Lookup(CFG_DE_NAME, "Value", "ConfigKey", kl[ki])); if (t) CFG[kl[ki]] = t; } catch (e2) { cfgDiag += "Lookup error: " + e2 + "; "; }
+    }
   }
 }
 function cfgv(key, def) { var v = CFG[key]; return (v === undefined || v === "") ? def : v; }
@@ -140,7 +143,11 @@ Variable.SetValue("@cfgJson", Stringify(clientCfg).replace(/</g, "\\u003c").repl
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--font)}
-header{background:var(--red);color:#fff;padding:16px 24px 0}
+header{background:var(--red);color:#fff;padding:16px 24px 0;position:relative}
+.adminlink{position:absolute;top:14px;right:24px;display:inline-flex;align-items:center;height:32px;padding:0 14px;border:2px solid rgba(255,255,255,.7);border-radius:20px;color:#fff;font-weight:600;font-size:.8rem;text-decoration:none}
+.adminlink:hover{background:rgba(255,255,255,.16)}
+.adminlink:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.adminlink[hidden]{display:none}
 header>*{max-width:1500px;margin-left:auto;margin-right:auto}
 h1{font-size:1.25rem;font-weight:700;margin:0 auto 2px}
 .sub{color:rgba(255,255,255,.85);font-size:.8rem}
@@ -319,6 +326,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
 <body>
 <a class="skip" href="#content">Skip to the data</a>
 <header>
+  <a class="adminlink" id="adminLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Admin</a>
   <h1>Marketing journeys dashboard</h1>
   <div class="sub" id="gen" role="status" aria-live="polite">Loading…</div>
   <div class="tabs" role="tablist" aria-label="Dashboard sections">
@@ -611,7 +619,19 @@ const catOf = r => r.Category || String(r.JourneyName||'').slice(0,3);
 const dimVal = (r,dim) => dim==='cat' ? catOf(r) : dim==='type' ? parse(r.JourneyName).type : dim==='product' ? parse(r.JourneyName).product : r.JourneyName;
 const dimShow = (dim,v) => dim==='type' ? lab('type',v) : dim==='product' ? lab('product',v) : v;
 let DV = 0, AUD_T = 0, NEED_CHART = false, MSIG = '', NSIG = '';   /* data version: bumped whenever loaded data changes; heavy computations are memoised on it */
-const PRE = {}, takePre = p => { const x = PRE[p]; delete PRE[p]; return x; };   /* requests started in parallel with the first one */
+/* access level (basic / medium / admin) : answered by the API with the first request ; an older API without it means everything is allowed */
+let ROLE = null;
+const can = t => !ROLE || ROLE.tabs.has(t), partOk = p => !ROLE || !ROLE.parts || ROLE.parts.has(p);
+const firstTab = () => ['hl','journeys','cats','conv','ana','ins','reco','alerts','sms'].find(can) || 'hl';
+function applyRole(){
+  document.querySelectorAll('.tab').forEach(b=>{ b.hidden = !can(b.dataset.tab); });
+  document.querySelectorAll('#v-hl .hlbtns [data-go]').forEach(b=>{ try{ b.hidden = !can(JSON.parse(b.dataset.go).tab); }catch(e){} });
+  const a = $('adminLink'), k = new URLSearchParams(location.search).get('k')||'';
+  const u = ROLE && ROLE.role==='admin' && /^https:\/\//.test(ROLE.adminUrl||'') ? ROLE.adminUrl : '';
+  a.hidden = !u; if (u) a.href = u+(u.includes('?')?'&':'?')+'k='+encodeURIComponent(k);
+  if (!can(S.tab)) S.tab = firstTab();
+}
+const PRE = {}, takePre = p => { const x = PRE[p]; delete PRE[p]; return partOk(p) ? x : null; };   /* requests started in parallel with the first one */
 const MEMO = {}, memo = (id, key, fn) => { const m = MEMO[id]; if (m && m.k===key) return m.v; const v = fn(); MEMO[id] = {k:key, v}; return v; };
 let RQ = 0;   /* late data arrivals are coalesced into one render per animation frame */
 const scheduleRender = () => { if (RQ) return; RQ = requestAnimationFrame(()=>{ RQ = 0; render(); }); };
@@ -686,7 +706,7 @@ function actChildCell(c, x, i){
 function journeyCols(withAct, monthly, monthLabel){
   const pj = a => parse(a.name);
   const c = [
-    {k:'campaign',l:'Campaign',v:a=>pj(a).campaign.toLowerCase(),f:a=>JSET.has(a.name) ? `<a href="#" class="jl" data-j="${esc(a.name)}" title="${esc(a.name)} – open the journey analysis">${esc(pj(a).campaign)}</a>` : `<span title="${esc(a.name)}">${esc(pj(a).campaign)}</span>`},
+    {k:'campaign',l:'Campaign',v:a=>pj(a).campaign.toLowerCase(),f:a=>JSET.has(a.name) && can('ana') ? `<a href="#" class="jl" data-j="${esc(a.name)}" title="${esc(a.name)} – open the journey analysis">${esc(pj(a).campaign)}</a>` : `<span title="${esc(a.name)}">${esc(pj(a).campaign)}</span>`},
     {k:'covered',l:'Month',v:a=>covShown(a),f:a=>pj(a).covered==='ongoing' ? `<span title="Ongoing journey: month of the latest sends in the selection">${esc(covShown(a)||'ongoing')}</span>` : esc(pj(a).covered||'–')},
     {k:'fam',l:'Family',v:a=>pj(a).fam,f:a=>esc(pj(a).fam)},
     {k:'type',l:'Type',v:a=>pj(a).type,f:a=>labTip('type',pj(a).type)},
@@ -749,7 +769,7 @@ function cards(id, items, primary){
   el.classList.toggle('tiered', tiered);
   el.innerHTML = items.map(([v,l,d,c,ttl,sp,go],i)=>{
     const cls = tiered ? (i<primary ? 'card pri' : 'card sec') : 'card', span = tiered ? ` style="grid-column:span ${i<primary ? Math.floor(60/primary) : secSpan}"` : '';
-    return `<div class="${cls}"${span}${go?` data-go="${esc(JSON.stringify(go))}" role="link" tabindex="0"`:''}>${sp||''}<b>${v}</b><span>${esc(l)}</span>${d?`<em class="dl ${c||''}" title="${esc(ttl||'')}">${esc(d)}</em>`:''}</div>`;
+    return `<div class="${cls}"${span}${go && can(go.tab)?` data-go="${esc(JSON.stringify(go))}" role="link" tabindex="0"`:''}>${sp||''}<b>${v}</b><span>${esc(l)}</span>${d?`<em class="dl ${c||''}" title="${esc(ttl||'')}">${esc(d)}</em>`:''}</div>`;
   }).join('');
   el.querySelectorAll('[data-go]').forEach(c=>{ c.onclick = ()=>recoGo(JSON.parse(c.dataset.go)); c.onkeydown = e=>{ if (e.key==='Enter' || e.key===' '){ e.preventDefault(); c.click(); } }; });
 }
@@ -1023,8 +1043,8 @@ const addDays = (d, k) => { const t = new Date(d+'T00:00:00Z'); t.setUTCDate(t.g
 const median = a => { const v = a.filter(x=>x!=null).sort((x,y)=>x-y), m = v.length>>1; return v.length ? (v.length%2 ? v[m] : (v[m-1]+v[m])/2) : null; };
 function viewHl(){
   charts.forEach(c=>c.destroy()); charts = [];
-  if (D.aud===null && !D.audErr && !AUD_T) AUD_T = setTimeout(()=>loadAudience().then(()=>{ if (S.tab==='hl') scheduleRender(); }), 1500);   /* after the first paint */
-  if (D.sender===null) loadSender().then(()=>{ if (S.tab==='hl') scheduleRender(); });
+  if (can('reco') && partOk('audience') && D.aud===null && !D.audErr && !AUD_T) AUD_T = setTimeout(()=>loadAudience().then(()=>{ if (S.tab==='hl') scheduleRender(); }), 1500);   /* after the first paint */
+  if (partOk('sender') && D.sender===null) loadSender().then(()=>{ if (S.tab==='hl') scheduleRender(); });
   const msg = $('hlMsg'), dl = D.daily;
   HLCTX = [];
   if (!dl.length){
@@ -1053,7 +1073,7 @@ function viewHl(){
     mk.sort((a,b)=>a.last<b.last?1:a.last>b.last?-1:b.Sends-a.Sends);
     const top = mk.slice(0,8);
     $('hlCampTitle').textContent = 'Marketing campaigns sent in the last 30 days ('+mk.length+')';
-    const keyCols = [{k:'name',l:'Campaign',v:a=>parse(a.name).campaign.toLowerCase(),f:a=>JSET.has(a.name) ? `<a href="#" class="jl" data-j="${esc(a.name)}" title="${esc(a.name)} – open the journey analysis">${esc(parse(a.name).campaign)}</a>` : esc(parse(a.name).campaign)}];
+    const keyCols = [{k:'name',l:'Campaign',v:a=>parse(a.name).campaign.toLowerCase(),f:a=>JSET.has(a.name) && can('ana') ? `<a href="#" class="jl" data-j="${esc(a.name)}" title="${esc(a.name)} – open the journey analysis">${esc(parse(a.name).campaign)}</a>` : esc(parse(a.name).campaign)}];
     const cols = [
       {k:'type',l:'Type',v:a=>parse(a.name).type,f:a=>esc(lab('type',parse(a.name).type)),left:true},
       {k:'last',l:'Last send',v:a=>a.last,f:a=>esc(a.last),left:true},
@@ -1066,11 +1086,12 @@ function viewHl(){
     renderTable('tHl', keyCols, cols, top, null, {defK:'last', empty:'No marketing campaign sent in the last 30 days.'});
   }
   /* what needs attention: the strongest volume alerts and the most important recommendations */
-  const AL = computeAlerts().rows.filter(a=>a.alert).sort((a,b)=>a.change-b.change), RC = recoRules().findings.filter(f=>f.sev==='high'||f.sev==='medium').sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]);
-  const li = (cls, tag, title, sub, go) => `<li><span class="sev ${cls}">${tag}</span><div><b>${esc(title)}</b>${sub?'<small>'+esc(sub)+'</small>':''}</div><button type="button" class="btn2" data-go="${esc(JSON.stringify(go))}">See</button></li>`;
+  const AL = can('alerts') ? computeAlerts().rows.filter(a=>a.alert).sort((a,b)=>a.change-b.change) : [], RC = can('reco') ? recoRules().findings.filter(f=>f.sev==='high'||f.sev==='medium').sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]) : [];
+  const li = (cls, tag, title, sub, go) => `<li><span class="sev ${cls}">${tag}</span><div><b>${esc(title)}</b>${sub?'<small>'+esc(sub)+'</small>':''}</div>${can((go||{}).tab)?`<button type="button" class="btn2" data-go="${esc(JSON.stringify(go))}">See</button>`:''}</li>`;
   $('hlAttn').innerHTML =
     `<div class="card"><h3>Volume alerts <span class="n">${AL.length}</span></h3>${AL.length ? '<ul class="attn">'+AL.slice(0,3).map(a=>li('high','Alert',parse(a.name).campaign,fx1(Math.abs(a.change)*100)+' % below expected ('+n(a.cur)+' sends so far, '+n(Math.round(a.expected))+' expected)',{tab:'alerts'})).join('')+'</ul>' : '<p class="ok">✓ No journey below its expected volume.</p>'}<button type="button" class="btn2" data-go='{"tab":"alerts"}'>All alerts</button></div>`+
     `<div class="card"><h3>Recommendations <span class="n">${RC.length}</span></h3>${RC.length ? '<ul class="attn">'+RC.slice(0,3).map(f=>li(f.sev,SEVS[f.sev],f.title,f.cat,f.go||{tab:'reco'})).join('')+'</ul>' : (D.aud===null && !D.audErr ? '<p class="d">Subscriber and list checks are still loading…</p>' : '<p class="ok">✓ Nothing to fix or watch.</p>')}<button type="button" class="btn2" data-go='{"tab":"reco"}'>All recommendations</button></div>`;
+  { const cs = [...$('hlAttn').children]; if (!can('alerts') && cs[0]) cs[0].remove(); if (!can('reco') && cs[1]) cs[1].remove(); const hv = $('hlAttn').children.length ? '' : 'none'; $('hlAttn').style.display = hv; if ($('hlAttn').previousElementSibling) $('hlAttn').previousElementSibling.style.display = hv; }
   $('v-hl').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>recoGo(JSON.parse(b.dataset.go)));
   $('hlNote').textContent = 'Last 30 days = the 30 most recent complete days in DASH_Journey_KPI_Daily, compared with the 30 days before. Opens and clicks are attributed to the send day. Campaign status: Fix = bounce rate 5 % or more, or complaints 0,3 % or more; Watch = bounce 2 % or more, complaints 0,1 % or more, or an open rate '+(RECO.gapPt||10)+' % (relative) below similar campaigns of the period; fewer than '+n(RECO.minSends||1000)+' delivered emails are not judged. Recommendations cover the period chosen on that tab.'+(D.aud===null && !D.audErr ? ' Subscriber and list checks are still loading.' : '');
 }
@@ -1224,7 +1245,7 @@ function recoRulesRaw(){
   return out;
 }
 const group2 = (rows, keyFn) => { const m = new Map(); for (const r of rows){ const k = keyFn(r); let a = m.get(k); if(!a){ a={name:k,n:0,c:0}; m.set(k,a); } a.n++; a.c+=r.IsConverted; } return [...m.values()]; };
-function recoGo(g){ if (g.j!==undefined) S.j = g.j; if (g.sub) S.sub = g.sub; if (g.seg) S.seg = g.seg; if (g.gc) S.gc = g.gc; if (g.q!==undefined){ S.q = g.q; $('fQ').value = g.q; } selectTab(g.tab); window.scrollTo(0,0); }
+function recoGo(g){ if (!can(g.tab)) return; if (g.j!==undefined) S.j = g.j; if (g.sub) S.sub = g.sub; if (g.seg) S.seg = g.seg; if (g.gc) S.gc = g.gc; if (g.q!==undefined){ S.q = g.q; $('fQ').value = g.q; } selectTab(g.tab); window.scrollTo(0,0); }
 function viewReco(){
   if (D.aud===null && !D.audErr) loadAudience().then(()=>{ if (S.tab==='reco') scheduleRender(); });
   if (D.sender===null) loadSender().then(()=>{ if (S.tab==='reco') scheduleRender(); });
@@ -1237,7 +1258,7 @@ function viewReco(){
   $('recoNav').innerHTML = cats.map(c=>`<button type="button" class="chip" data-rc="${c}" aria-pressed="${c===cat}">${c==='all'?'All':c}${c==='all'?'':' ('+res.findings.filter(f=>f.cat===c).length+')'}</button>`).join('');
   $('recoNav').querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>{ S.rc = b.dataset.rc; render(); });
   const list = res.findings.filter(f=>cat==='all' || f.cat===cat);
-  const artOf = f=>`<article class="reco ${f.sev}"><div class="rh"><span class="sev">${SEVS[f.sev]}</span><span>${esc(f.cat)}</span></div><h3>${esc(f.title)}</h3><p class="ev">${esc(f.ev)}</p><p class="ac"><b>Suggested action:</b> ${esc(f.action)}</p>${f.go?`<button type="button" class="btn2 go" data-go="${esc(JSON.stringify(f.go))}">See the data</button>`:''}</article>`;
+  const artOf = f=>`<article class="reco ${f.sev}"><div class="rh"><span class="sev">${SEVS[f.sev]}</span><span>${esc(f.cat)}</span></div><h3>${esc(f.title)}</h3><p class="ev">${esc(f.ev)}</p><p class="ac"><b>Suggested action:</b> ${esc(f.action)}</p>${f.go && can(f.go.tab)?`<button type="button" class="btn2 go" data-go="${esc(JSON.stringify(f.go))}">See the data</button>`:''}</article>`;
   $('recoList').innerHTML = list.length ? [['high','Fix'],['medium','Watch'],['info','Insights']].map(([k,l])=>{ const g = list.filter(f=>f.sev===k); return g.length ? `<details class="rgrp ${k}"${k==='info'?'':' open'}><summary>${l} <span class="n">${g.length}</span></summary><div class="rlist">${g.map(artOf).join('')}</div></details>` : ''; }).join('')
     : `<div class="card"><b>Nothing to report</b><span>${res.checked ? 'No rule is triggered for this period and category.' : 'Not enough data for the checks yet.'}</span></div>`;
   $('recoList').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>recoGo(JSON.parse(b.dataset.go)));
@@ -1745,6 +1766,7 @@ function loadHash(){
   S.compact = p.get('compact')!=='0';
 }
 function selectTab(t, focus){
+  if (!can(t)) return;
   S.tab = t; SORT.tbl = null; if (t!=='ana') S.j2 = '';   /* the comparison exists only in Journey analysis */
   document.querySelectorAll('.tab').forEach(x=>{ const on = x.dataset.tab===t; x.setAttribute('aria-selected',on); x.tabIndex = on?0:-1; if (on && focus) x.focus(); });
   render();
@@ -1769,7 +1791,7 @@ function render(){
   $('v-'+cfg.view).setAttribute('aria-labelledby','tab-'+S.tab);
   if (S.tab==='hl') viewHl(); else if (S.tab==='journeys') viewKpi('journey'); else if (S.tab==='cats') viewKpi(S.view); else if (S.tab==='conv') viewConv();
   else if (S.tab==='ana') viewAna(); else if (S.tab==='ins') viewIns(); else if (S.tab==='reco') viewReco(); else if (S.tab==='alerts') viewAlerts(); else viewSms();
-  updateCtx(); updateBadge(); saveHash();
+  updateCtx(); if (can('alerts')) updateBadge(); saveHash();
 }
 
 const CACHEABLE = new Set(['','daily','sender','email','domain','audience','sms']), CACHE_MS = 10*60*1000;
@@ -1777,9 +1799,11 @@ const cacheGet = key => { try{ const o = JSON.parse(sessionStorage.getItem(key))
 const cachePut = (key, j) => { try{ sessionStorage.setItem(key, JSON.stringify({t:Date.now(), j})); }catch(e){} };
 async function api(part, extra){
   if (!API_URL) throw new Error('api_url is not set in DASH_Config');
-  const ck = CACHEABLE.has(part) && !/[?&]nocache\b/.test(location.search) ? 'dash|'+part+'|'+((extra && extra.asof)||'') : '';
-  if (ck){ const c = cacheGet(ck); if (c) return c; }
+  if (part && !partOk(part)) return {part, denied:true, warnings:[]};   /* not part of this access level: never requested */
   const k = new URLSearchParams(location.search).get('k')||'';
+  const kh = [...k].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0, 7);   /* the cache never mixes two access keys */
+  const ck = CACHEABLE.has(part) && !/[?&]nocache\b/.test(location.search) ? 'dash|'+kh+'|'+part+'|'+((extra && extra.asof)||'') : '';
+  if (ck){ const c = cacheGet(ck); if (c) return c; }
   let url = API_URL+'?k='+encodeURIComponent(k)+(part?'&part='+part:'');
   if (extra && extra.d) url += '&d='+encodeURIComponent(extra.d);
   if (extra && extra.m) url += '&m='+encodeURIComponent(extra.m);
@@ -1824,7 +1848,7 @@ function convNeeded(){
   return a && b ? monthsBetween(a,b) : [];
 }
 async function ensureConv(){
-  if (!D.convLazy) return;
+  if (!D.convLazy || !partOk('conv')) return;
   const need = convNeeded().filter(m=>!CONV_DONE.has(m)).reverse();   /* newest month first */
   if (!need.length){ if (!CONV_BUSY && D.loading.has('conv')){ D.loading.delete('conv'); scheduleRender(); } return; }
   need.forEach(m=>CONV_DONE.add(m)); CONV_BUSY++; D.loading.add('conv');
@@ -1917,14 +1941,14 @@ function setup(){
 /* listeners installed once */
 document.querySelectorAll('main > section').forEach(s=>s.setAttribute('role','tabpanel'));
 document.querySelector('.tabs').addEventListener('keydown', e=>{
-  const tabs = [...document.querySelectorAll('.tab')], i = tabs.indexOf(document.activeElement);
+  const tabs = [...document.querySelectorAll('.tab:not([hidden])')], i = tabs.indexOf(document.activeElement);
   if (i<0) return;
   const to = e.key==='ArrowRight' ? (i+1)%tabs.length : e.key==='ArrowLeft' ? (i-1+tabs.length)%tabs.length : e.key==='Home' ? 0 : e.key==='End' ? tabs.length-1 : -1;
   if (to>=0){ e.preventDefault(); selectTab(tabs[to].dataset.tab, true); }
 });
 document.addEventListener('click', e=>{
   const a = e.target.closest && e.target.closest('a.jl'); if (!a) return;
-  e.preventDefault(); S.j = a.dataset.j; $('fJ').value = S.j; selectTab('ana', false); window.scrollTo(0,0);
+  e.preventDefault(); if (!can('ana')) return; S.j = a.dataset.j; $('fJ').value = S.j; selectTab('ana', false); window.scrollTo(0,0);
 });
 $('bRetry').onclick = () => { try{ sessionStorage.clear(); }catch(e){} load(); };
 
@@ -1940,16 +1964,18 @@ async function load(){
     for (const k in PRE) delete PRE[k]; CONV_DONE.clear(); CONV_BUSY = 0; AUD_T = 0;
     for (const p of ['daily','email','domain','sender']){ PRE[p] = api(p); PRE[p].catch(()=>{}); }   /* started now, in parallel with the first request */
     const j = await api('');
+    ROLE = Array.isArray(j.tabs) ? {role:j.role||'', tabs:new Set(j.tabs), parts:Array.isArray(j.parts) ? new Set(j.parts) : null, adminUrl:j.adminUrl||''} : null;
+    applyRole();
     JM = Object.assign({}, CFG.jmap||{}, j.jmap||{}); JM_ON = Object.keys(JM).length>0;
     JORIG.clear(); for (const k of ['kpi','conv','email']) if (Array.isArray(j[k])) remapRows(j[k], jmFields[k]);
-    DV++; D = {convLazy:!Array.isArray(j.conv), kpi:j.kpi||[], conv:j.conv||[], email:j.email||[], domain:j.domain||[], loading:new Set(['conv','email','domain','daily'].filter(x=>!Array.isArray(j[x]))), daily:[], sender:null, senderErr:'', linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:j.generatedMs||0};
+    DV++; D = {convLazy:!Array.isArray(j.conv), kpi:j.kpi||[], conv:j.conv||[], email:j.email||[], domain:j.domain||[], loading:new Set(['conv','email','domain','daily'].filter(x=>!Array.isArray(j[x]) && partOk(x))), daily:[], sender:null, senderErr:'', linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:j.generatedMs||0};
     LOADING = {}; $('warn').hidden = true;
     $('gen').textContent = 'Data as of '+(j.generatedMs ? new Intl.DateTimeFormat('fr-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels',timeZoneName:'short'}).format(new Date(j.generatedMs)) : '–')+' · months in CET/CEST';
     showWarn(j.warnings);
-    document.body.classList.remove('loading'); setup(); selectTab(S.tab);
+    document.body.classList.remove('loading'); setup(); if (!can(S.tab)) S.tab = firstTab(); if (DEF && !can(DEF.tab)) DEF.tab = firstTab(); selectTab(S.tab);
     /* leads, email-level and domain data come in separate requests (each has its own time limit): the journeys appear first */
     [...D.loading].filter(x=>x!=='conv').forEach(x=>loadPart(x).then(()=>{ D.loading.delete(x); refreshExtra(); }));
-    if (!D.convLazy) D.loading.delete('conv'); else ensureConv();
+    if (!D.convLazy || !partOk('conv')) D.loading.delete('conv'); else ensureConv();
   }catch(e){
     document.body.classList.remove('loading'); document.body.classList.add('failed');
     $('errMsg').textContent = friendly(String(e.message||e)); $('errDetail').textContent = 'Technical detail: '+String(e.message||e);
