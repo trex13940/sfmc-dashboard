@@ -1776,7 +1776,7 @@ async function api(part, extra){
   try{ j = JSON.parse(txt); }
   catch(e){ throw new Error('Unexpected server response (HTTP '+res.status+'): '+txt.replace(/\s+/g,' ').slice(0,220)); }   /* e.g. a plain-text timeout / size message from the CloudPage */
   if (j.error) throw new Error(j.error);
-  if (ck) cachePut(ck, j);
+  if (ck && !(j && j.warnings && j.warnings.length) && !(part==='sender' && !(j && j.weekly && j.weekly.length))) cachePut(ck, j);   /* never keep a response with warnings or an empty Sender rating: after a fix on the server it would hide the new data for 10 minutes */
   return j;
 }
 function showWarn(w){ if (w && w.length){ $('warn').hidden=false; $('warnSum').textContent = w.length>1 ? w.length+' data issues (details)' : 'A data source is unavailable (details)'; $('warnTxt').textContent='Some data sources are unavailable: '+w.join(' · '); } }
