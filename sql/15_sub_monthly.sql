@@ -7,7 +7,7 @@ SELECT
     SUM(CASE WHEN j.JourneyName LIKE 'MKT[_]%' AND c.SubscriberID IS NOT NULL THEN 1 ELSE 0 END) AS ClickMkt
 FROM _Sent s
 JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
-JOIN _Journey j ON j.VersionID = ja.VersionID
+JOIN (SELECT VersionID, VersionNumber, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(JourneyName, NCHAR(9), ' '), NCHAR(10), ' '), NCHAR(13), ' '), NCHAR(160), ' '))) AS JourneyName FROM _Journey) j ON j.VersionID = ja.VersionID
 LEFT JOIN _Bounce b ON b.JobID=s.JobID AND b.ListID=s.ListID AND b.BatchID=s.BatchID AND b.SubscriberID=s.SubscriberID AND b.IsUnique=1
 LEFT JOIN _Open o ON o.JobID=s.JobID AND o.ListID=s.ListID AND o.BatchID=s.BatchID AND o.SubscriberID=s.SubscriberID AND o.IsUnique=1
 LEFT JOIN _Click c ON c.JobID=s.JobID AND c.ListID=s.ListID AND c.BatchID=s.BatchID AND c.SubscriberID=s.SubscriberID AND c.IsUnique=1

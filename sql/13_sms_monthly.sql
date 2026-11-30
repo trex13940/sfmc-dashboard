@@ -24,7 +24,7 @@ FROM (
               FROM (SELECT ja.ActivityID, ja.ActivityName, j.JourneyName,
                            ROW_NUMBER() OVER (PARTITION BY ja.ActivityID ORDER BY j.VersionNumber DESC) AS rn
                     FROM _JourneyActivity ja
-                    JOIN _Journey j ON j.VersionID = ja.VersionID) a
+                    JOIN (SELECT VersionID, VersionNumber, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(JourneyName, NCHAR(9), ' '), NCHAR(10), ' '), NCHAR(13), ' '), NCHAR(160), ' '))) AS JourneyName FROM _Journey) j ON j.VersionID = ja.VersionID) a
               WHERE a.rn = 1) jn
              ON t.JBActivityID = jn.ActivityID
         WHERE t.CreateDateTime >= DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 2, 0)

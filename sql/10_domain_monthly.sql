@@ -7,7 +7,7 @@ SELECT
     COUNT(cp.SubscriberID) AS Complaints
 FROM _Sent s
 JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
-JOIN _Journey j ON j.VersionID = ja.VersionID
+JOIN (SELECT VersionID, VersionNumber, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(JourneyName, NCHAR(9), ' '), NCHAR(10), ' '), NCHAR(13), ' '), NCHAR(160), ' '))) AS JourneyName FROM _Journey) j ON j.VersionID = ja.VersionID
 LEFT JOIN _Bounce b ON b.JobID=s.JobID AND b.ListID=s.ListID AND b.BatchID=s.BatchID AND b.SubscriberID=s.SubscriberID AND b.IsUnique=1
 LEFT JOIN _Complaint cp ON cp.JobID=s.JobID AND cp.ListID=s.ListID AND cp.BatchID=s.BatchID AND cp.SubscriberID=s.SubscriberID AND cp.IsUnique=1
 WHERE s.EventDate >= DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 2, 0)

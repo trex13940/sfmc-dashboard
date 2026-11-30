@@ -27,7 +27,7 @@ FROM (
         FROM _Click c
         JOIN _Sent s ON s.JobID=c.JobID AND s.ListID=c.ListID AND s.BatchID=c.BatchID AND s.SubscriberID=c.SubscriberID
         JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
-        JOIN _Journey j ON j.VersionID = ja.VersionID
+        JOIN (SELECT VersionID, VersionNumber, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(JourneyName, NCHAR(9), ' '), NCHAR(10), ' '), NCHAR(13), ' '), NCHAR(160), ' '))) AS JourneyName FROM _Journey) j ON j.VersionID = ja.VersionID
         JOIN _Job jb ON jb.JobID = c.JobID
         WHERE s.EventDate >= '20260531 16:00:00'
           AND s.EventDate < '20261201 00:00:00'
