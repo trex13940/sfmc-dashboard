@@ -449,6 +449,9 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
       <div class="charts"><div class="card"><canvas id="s4"></canvas></div><div class="card"><canvas id="s5"></canvas></div><div class="card"><canvas id="s6"></canvas></div></div>
       <div class="h2">Weekly figures</div>
       <div class="wrap"><table id="tSr"></table></div>
+      <div class="h2">Score breakdown</div>
+      <p class="note" id="srWhy" style="margin-top:0"></p>
+      <div class="wrap"><table id="tSrS"></table></div>
       <div class="note" id="srNote"></div>
     </div>
     <div id="ins-geo" hidden>
@@ -959,7 +962,7 @@ function viewSender(){
   if (D.sender===null){ msg.hidden = false; msg.textContent = 'Loading the Sender rating data…'; cards('srCards',[]); loadSender().then(()=>{ if (S.tab==='ins' && S.sub==='sender') scheduleRender(); }); return; }
   if (!D.sender.length){
     msg.hidden = false; msg.textContent = D.senderErr ? 'Sender rating data could not be loaded: '+D.senderErr : 'No Sender rating data yet: the data extension WeeklyStats of the SenderRating solution is empty or not found (setting sender_weekly_de).';
-    cards('srCards',[]); $('tSr').innerHTML = ''; $('srNote').textContent = ''; return;
+    cards('srCards',[]); $('tSr').innerHTML = ''; $('tSrS').innerHTML = ''; $('srWhy').textContent = ''; $('srNote').textContent = ''; return;
   }
   msg.hidden = true;
   const all = D.sender, last = all[all.length-1], cutD = new Date(last.week+'T00:00:00Z'); cutD.setUTCDate(cutD.getUTCDate()-91);   /* focus: the last 3 months (13 weeks) counted back from the latest week */
@@ -997,6 +1000,19 @@ function viewSender(){
   ];
   W.forEach(w=>{ w.name = w.week; w.month = ''; });
   renderTable('tSr', keyCols, cols, W, null, {defK:'name'});
+  /* score breakdown: points per indicator and the change against the previous week, to see why the score moves */
+  const SRL = [['send','Volume'],['compl','Complaints'],['bounce','Bounces'],['click','Clicks'],['open','Opens'],['unsub','Unsubscribes']], pv = new Map(all.map((w,i)=>[w.week, i ? all[i-1] : null]));
+  const fp = v => v==null ? '–' : fx1(+v), dtxt = d => d==null ? '' : Math.abs(d)<0.05 ? '=' : (d>0?'▲ +':'▼ −')+fx1(Math.abs(d));
+  W.forEach(w=>{ const p = pv.get(w.week); w.dsc = p && p.sc ? Object.fromEntries(SRL.map(([k])=>[k, (w.sc[k]??0)-(p.sc[k]??0)])) : null; w.dtot = p ? w.score-p.score : null; });
+  const dcell = (w,k) => { const d = w.dsc ? w.dsc[k] : null; return d==null||Math.abs(d)<0.05 ? '' : ` <span class="dl ${d>0?'good':'bad'}">${dtxt(d)}</span>`; };
+  const keyS = [{k:'name',l:'Week ending',v:a=>a.week,f:a=>esc(a.week)}];
+  const colS = [{k:'score',l:(est?'Score (est.)':'Score')+' / 100',v:a=>a.score,f:a=>a.score+(a.dtot==null||Math.abs(a.dtot)<0.05?'':` <span class="dl ${a.dtot>0?'good':'bad'}">${dtxt(a.dtot)}</span>`)},
+    ...SRL.map(([k,l])=>({k:'sc_'+k,l:l+' (max '+SR_PTS[k]+')',v:a=>a.sc[k]??-1,f:a=>fp(a.sc[k])+dcell(a,k)}))];
+  renderTable('tSrS', keyS, colS, W, null, {defK:'name'});
+  const chg = prv && prv.score!=null && cur.dsc ? SRL.map(([k,l])=>[l,cur.dsc[k]]).filter(x=>Math.abs(x[1])>=0.05).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])) : [];
+  $('srWhy').textContent = !prv ? '' : 'Week ending '+cur.week+': score '+cur.score+' ('+(Math.abs(cur.score-prv.score)<0.05?'unchanged':(cur.score>prv.score?'up ':'down ')+fx1(Math.abs(cur.score-prv.score))+' points')+' vs the previous week).'
+    + (chg.length ? ' Main movements: '+chg.slice(0,3).map(x=>x[0]+' '+(x[1]>0?'+':'−')+fx1(Math.abs(x[1]))).join(', ')+'.' : '')
+    + (cur.estimated ? ' Estimated score.' : '')+(inProg ? ' The current week is still running: volume and engagement points may change.' : '');
   $('srNote').textContent = 'Source: the data extension WeeklyStats of the SenderRating solution, last 3 months shown (weeks end on Saturday; the last week is updated at every run of its automation). Sends and bounces cover every send of the account, not only journeys. Opens, clicks and unsubscribes come from a random sample of 5 000 sends per day. Complaints are measured on the domain with the most complaints over 30 days, Gmail excluded (Gmail does not report complaints to Marketing Cloud). Averages cover the previous 60 days. Reference: complaints under 0,1 % and never 0,3 %; bounces under 2 %, 5 % or more risks blocking. '+
     (est ? 'The score columns are not present in the data extension: the score shown is an estimate with the same maximum points (volume 30, complaints 30, bounces 20, clicks 10, opens 5, unsubscribes 5), not the official score.' : 'The score and its six components are the ones stored by the solution (maximum: volume 30, complaints 30, bounces 20, clicks 10, opens 5, unsubscribes 5).');
 }
