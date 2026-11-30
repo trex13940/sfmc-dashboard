@@ -936,6 +936,7 @@ function estScores(w){
 }
 function normSender(rows, hasScore){
   const out = rows.map(x=>{
+    x = Object.assign({}, x); for (const k in x){ if (k!=='WeekEnding' && k!=='DateLabel' && typeof x[k]==='string'){ const v = parseFloat(x[k].replace(',','.')); x[k] = isNaN(v) ? null : v; } }   /* numbers can arrive as text */
     const w = {week:wkIso(x.WeekEnding), label:x.DateLabel||'', sends:x.Sends||0, avgSends:x.AvgSends||0, bounces:x.Bounces||0, bounce:x.BouncePct, avgBounce:x.AvgBouncePct, hard:x.HardBouncePct, soft:x.SoftBouncePct, block:x.BlockBouncePct, other:x.OtherBouncePct, unknown:x.UnknownBouncePct,
       open:x.OpenPct, avgOpen:x.AvgOpenPct, click:x.ClickPct, avgClick:x.AvgClickPct, compl:x.ComplaintPct, avgCompl:x.AvgComplaintPct, unsub:x.UnsubscribePct, avgUnsub:x.AvgUnsubscribePct};
     const st = hasScore && x.WeeklyScore!=null ? {send:x.SendScore, compl:x.ComplaintScore, bounce:x.BounceScore, click:x.ClickScore, open:x.OpenScore, unsub:x.UnsubscribeScore} : null;

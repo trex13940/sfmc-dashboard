@@ -274,7 +274,9 @@ try {
         if (indexOfStr(swHave, "WeekEnding") < 0) {
           warnings.push("sender: '" + swKey + "' has no WeekEnding column. Columns found: " + swFields.join(", "));
         } else {
-          weekly = fetchAll(swKey, swHave, null, ["Sends","AvgSends","Bounces"], swHave.slice(5));
+          var swFl = [];
+          for (var sg = 0; sg < swHave.length; sg++) { var swn = swHave[sg]; if (swn !== "WeekEnding" && swn !== "DateLabel" && swn !== "Sends" && swn !== "AvgSends" && swn !== "Bounces") { swFl.push(swn); } }
+          weekly = fetchAll(swKey, swHave, null, ["Sends","AvgSends","Bounces"], swFl);
           if (swMiss.length) { warnings.push("sender: columns missing in '" + swKey + "' (ignored): " + swMiss.join(", ")); }
           if (!weekly.length) { warnings.push("sender: '" + swKey + "' exists but contains no rows"); }
         }
