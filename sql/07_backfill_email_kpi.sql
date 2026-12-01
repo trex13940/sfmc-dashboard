@@ -18,6 +18,6 @@ LEFT JOIN _Click c ON c.JobID=s.JobID AND c.ListID=s.ListID AND c.BatchID=s.Batc
 LEFT JOIN _Unsubscribe u ON u.JobID=s.JobID AND u.ListID=s.ListID AND u.BatchID=s.BatchID AND u.SubscriberID=s.SubscriberID AND u.IsUnique=1
 LEFT JOIN _Complaint cp ON cp.JobID=s.JobID AND cp.ListID=s.ListID AND cp.BatchID=s.BatchID AND cp.SubscriberID=s.SubscriberID AND cp.IsUnique=1
 WHERE s.EventDate >= '20260630 16:00:00'
-  AND s.EventDate < '20261130 17:00:00'
+  AND s.EventDate < '20261231 17:00:00'
   AND (j.JourneyName LIKE 'MKT[_]%' OR j.JourneyName LIKE 'O__[_]%' OR j.JourneyName LIKE ' MKT[_]%' OR j.JourneyName LIKE ' O__[_]%' OR j.JourneyName LIKE NCHAR(9) + 'MKT[_]%' OR j.JourneyName LIKE NCHAR(9) + 'O__[_]%')
 GROUP BY LTRIM(RTRIM(REPLACE(REPLACE(j.JourneyName, NCHAR(9), ' '), NCHAR(160), ' '))), CONVERT(char(7), CAST(TODATETIMEOFFSET(s.EventDate, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2), 120), jb.EmailName

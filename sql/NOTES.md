@@ -35,13 +35,13 @@ MKT_ ou Oxx_
 | 08_link_clicks_monthly.sql | Clics par lien | DASH_Link_Monthly | quotidienne |
 | 10_domain_monthly.sql | Envois / bounces / complaints par domaine | DASH_Domain_Monthly | quotidienne |
 | 13_sms_monthly.sql | SMS par journey et asset | DASH_SMS_Monthly | quotidienne |
-| 03, 04, 07, 09, 11, 14 | Backfill du 01/07/2026 au 01/12/2026 (même cibles) | idem | une seule fois |
+| 03, 04, 07, 09, 11, 14 | Backfill du 01/07/2026 au 01/01/2027 (semestre en cours) (même cibles) | idem | une seule fois |
 | 00, 05, 12 | Diagnostics et sondes (Query Studio uniquement) | – | à la demande |
 
 Tous les fichiers des automations sont **sans commentaire** (Automation Studio les refuse parfois).
 
 ## Dates des backfills (03, 04, 07, 09, 11, 14)
-Dates en CST (heure des Data Views), au format `AAAAMMJJ hh:mm:ss`. Par défaut du **01/07/2026 00:00 CEST (= 30/06/2026 16:00 CST) au 01/12/2026 00:00 CET (= 30/11/2026 17:00 CST)** (second semestre 2026 jusqu'à fin novembre ; juin est retiré, ses envois sortent des Data Views). En cas de timeout (30 min), lancer plusieurs fois en changeant les deux dates du `WHERE s.EventDate` (envois) :
+Dates en CST (heure des Data Views), au format `AAAAMMJJ hh:mm:ss`. Par défaut du **01/07/2026 00:00 CEST (= 30/06/2026 16:00 CST) au 01/01/2027 00:00 CET (= 31/12/2026 17:00 CST)** : le second semestre 2026 complet (le semestre en cours ; juin est retiré, ses envois sortent des Data Views). Au prochain semestre, remplacer ces deux dates (début `20261231 17:00:00`, fin `20270630 16:00:00`). En cas de timeout (30 min), lancer plusieurs fois en changeant les deux dates du `WHERE s.EventDate` (envois) :
 
 | Mois belge | >= | < |
 |---|---|---|
