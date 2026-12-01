@@ -35,17 +35,16 @@ MKT_ ou Oxx_
 | 08_link_clicks_monthly.sql | Clics par lien | DASH_Link_Monthly | quotidienne |
 | 10_domain_monthly.sql | Envois / bounces / complaints par domaine | DASH_Domain_Monthly | quotidienne |
 | 13_sms_monthly.sql | SMS par journey et asset | DASH_SMS_Monthly | quotidienne |
-| 03, 04, 07, 09, 11, 14 | Backfill depuis le 01/06/2026 (même cibles) | idem | une seule fois |
+| 03, 04, 07, 09, 11, 14 | Backfill du 01/07/2026 au 01/12/2026 (même cibles) | idem | une seule fois |
 | 00, 05, 12 | Diagnostics et sondes (Query Studio uniquement) | – | à la demande |
 
 Tous les fichiers des automations sont **sans commentaire** (Automation Studio les refuse parfois).
 
 ## Dates des backfills (03, 04, 07, 09, 11, 14)
-Dates en CST (heure des Data Views), au format `AAAAMMJJ hh:mm:ss`. Par défaut du 01/06/2026 00:00 CEST (= 31/05/2026 16:00 CST) à fin novembre. En cas de timeout (30 min), lancer plusieurs fois en changeant les deux dates du `WHERE s.EventDate` (envois) :
+Dates en CST (heure des Data Views), au format `AAAAMMJJ hh:mm:ss`. Par défaut du **01/07/2026 00:00 CEST (= 30/06/2026 16:00 CST) au 01/12/2026 00:00 CET (= 30/11/2026 17:00 CST)** (second semestre 2026 jusqu'à fin novembre ; juin est retiré, ses envois sortent des Data Views). En cas de timeout (30 min), lancer plusieurs fois en changeant les deux dates du `WHERE s.EventDate` (envois) :
 
 | Mois belge | >= | < |
 |---|---|---|
-| Juin 2026 | 20260531 16:00:00 | 20260630 16:00:00 |
 | Juillet | 20260630 16:00:00 | 20260731 16:00:00 |
 | Août | 20260731 16:00:00 | 20260831 16:00:00 |
 | Septembre | 20260831 16:00:00 | 20260930 16:00:00 |
@@ -53,7 +52,7 @@ Dates en CST (heure des Data Views), au format `AAAAMMJJ hh:mm:ss`. Par défaut 
 | Novembre | 20261031 17:00:00 | 20261130 17:00:00 |
 | Décembre | 20261130 17:00:00 | 20261231 17:00:00 |
 
-Pour 04 (conversions), découper par date de création du lead : changer `CreatedDate >= ... AND CreatedDate < ...` avec les mêmes bornes, et l'envoi minimum `s.EventDate >= ...` = borne basse moins ~31 jours.
+Pour 04 (conversions), découper par date de création du lead : changer `CreatedDate >= ... AND CreatedDate < ...` avec les mêmes bornes, et l'envoi minimum `s.EventDate >= ...` = borne basse moins ~31 jours (par défaut `20260530 00:00:00`, repris aussi dans les jointures `_Open` / `_Click`).
 
 ## Liens (08 et 09)
 - Un lien sans nom (`LinkName` vide) dont l URL contient `view.belfiusdirect.be` est renommé **ReadOnline**.

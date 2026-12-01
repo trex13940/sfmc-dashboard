@@ -67,7 +67,7 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                j.JourneyName AS JourneyName, j.Prod AS JProd
         FROM (SELECT Id, Email, Status, CreatedDate, LastModifiedDate, Page_Origin__c
               FROM Lead_Salesforce_1
-              WHERE CreatedDate >= '20260531 16:00:00' AND CreatedDate < '20261201 00:00:00'
+              WHERE CreatedDate >= '20260630 16:00:00' AND CreatedDate < '20261130 17:00:00'
                 AND Email LIKE '_%@_%._%' AND Email NOT LIKE '% %' AND Email NOT LIKE '%@%@%' AND Email NOT LIKE '%..%' AND Email NOT LIKE '%@.%' AND Email NOT LIKE '%.@%' AND Email NOT LIKE '.%' AND Email NOT LIKE '%.' AND Email NOT LIKE '%@belfius.be' AND Email NOT LIKE '%@belins.be' AND Email NOT LIKE '%@belfiusdirect.be' AND Email NOT LIKE '%@coronadirect.be') l
         LEFT JOIN DASH_Product_Map lm ON lm.Source = 'LEAD' AND UPPER(l.Page_Origin__c) LIKE lm.Value
         LEFT JOIN _Subscribers sub ON sub.EmailAddress = l.Email
@@ -91,14 +91,14 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                                      AND UPPER(e.Prod + '|' + e.JourneyName) LIKE pm.Value
                                      AND LEN(pm.Value) = (SELECT MAX(LEN(p2.Value)) FROM DASH_Product_Map p2
                                                           WHERE p2.Source = 'EMAIL' AND UPPER(e.Prod + '|' + e.JourneyName) LIKE p2.Value)) j0 ON j0.VersionID = ja.VersionID
-                   WHERE s.EventDate >= '20260430 00:00:00'
+                   WHERE s.EventDate >= '20260530 00:00:00'
                      AND s.SubscriberID IN (SELECT sb.SubscriberID FROM _Subscribers sb
-                                            WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260531 16:00:00' AND ld.CreatedDate < '20261201 00:00:00' AND ld.Email LIKE '_%@_%._%' AND ld.Email NOT LIKE '% %' AND ld.Email NOT LIKE '%@%@%' AND ld.Email NOT LIKE '%..%' AND ld.Email NOT LIKE '%@.%' AND ld.Email NOT LIKE '%.@%' AND ld.Email NOT LIKE '.%' AND ld.Email NOT LIKE '%.' AND ld.Email NOT LIKE '%@belfius.be' AND ld.Email NOT LIKE '%@belins.be' AND ld.Email NOT LIKE '%@belfiusdirect.be' AND ld.Email NOT LIKE '%@coronadirect.be'))) j
+                                            WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260630 16:00:00' AND ld.CreatedDate < '20261130 17:00:00' AND ld.Email LIKE '_%@_%._%' AND ld.Email NOT LIKE '% %' AND ld.Email NOT LIKE '%@%@%' AND ld.Email NOT LIKE '%..%' AND ld.Email NOT LIKE '%@.%' AND ld.Email NOT LIKE '%.@%' AND ld.Email NOT LIKE '.%' AND ld.Email NOT LIKE '%.' AND ld.Email NOT LIKE '%@belfius.be' AND ld.Email NOT LIKE '%@belins.be' AND ld.Email NOT LIKE '%@belfiusdirect.be' AND ld.Email NOT LIKE '%@coronadirect.be'))) j
                ON j.SubscriberID = sub.SubscriberID
               AND j.EventDate > DATEADD(day, -30, l.CreatedDate)
               AND j.EventDate <= DATEADD(day, 126, l.CreatedDate)) x) u) v) w) y
     GROUP BY y.LeadId) z
-LEFT JOIN _Open o ON o.JobID = z.OJob AND o.ListID = z.OList AND o.BatchID = z.OBatch AND o.SubscriberID = z.OSub AND o.IsUnique = 1 AND o.EventDate >= '20260430 00:00:00'
-LEFT JOIN _Click c ON c.JobID = z.OJob AND c.ListID = z.OList AND c.BatchID = z.OBatch AND c.SubscriberID = z.OSub AND c.IsUnique = 1 AND c.EventDate >= '20260430 00:00:00'
+LEFT JOIN _Open o ON o.JobID = z.OJob AND o.ListID = z.OList AND o.BatchID = z.OBatch AND o.SubscriberID = z.OSub AND o.IsUnique = 1 AND o.EventDate >= '20260530 00:00:00'
+LEFT JOIN _Click c ON c.JobID = z.OJob AND c.ListID = z.OList AND c.BatchID = z.OBatch AND c.SubscriberID = z.OSub AND c.IsUnique = 1 AND c.EventDate >= '20260530 00:00:00'
 LEFT JOIN _Job ojb ON ojb.JobID = z.OJob
 LEFT JOIN _Job cjb ON cjb.JobID = z.CJob

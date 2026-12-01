@@ -27,8 +27,8 @@ FROM (
                     JOIN (SELECT VersionID, VersionNumber, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(JourneyName, NCHAR(9), ' '), NCHAR(10), ' '), NCHAR(13), ' '), NCHAR(160), ' '))) AS JourneyName FROM _Journey) j ON j.VersionID = ja.VersionID) a
               WHERE a.rn = 1) jn
              ON t.JBActivityID = jn.ActivityID
-        WHERE t.CreateDateTime >= '20260531 16:00:00'
-          AND t.CreateDateTime < '20261201 00:00:00'
+        WHERE t.CreateDateTime >= '20260630 16:00:00'
+          AND t.CreateDateTime < '20261130 17:00:00'
           AND (t.IsTest = 0 OR t.IsTest IS NULL)
           AND (jn.JourneyName LIKE 'MKT[_]%' OR jn.JourneyName LIKE 'O__[_]%')
         GROUP BY jn.JourneyName, jn.ActivityName, t.SubscriberKey, t.CreateDateTime, t.JBActivityID

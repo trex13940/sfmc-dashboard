@@ -29,8 +29,8 @@ FROM (
         JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
         JOIN _Journey j ON j.VersionID = ja.VersionID
         JOIN _Job jb ON jb.JobID = c.JobID
-        WHERE s.EventDate >= '20260531 16:00:00'
-          AND s.EventDate < '20261201 00:00:00'
+        WHERE s.EventDate >= '20260630 16:00:00'
+          AND s.EventDate < '20261130 17:00:00'
           AND (j.JourneyName LIKE 'MKT[_]%' OR j.JourneyName LIKE 'O__[_]%' OR j.JourneyName LIKE ' MKT[_]%' OR j.JourneyName LIKE ' O__[_]%' OR j.JourneyName LIKE NCHAR(9) + 'MKT[_]%' OR j.JourneyName LIKE NCHAR(9) + 'O__[_]%')
     ) k
     GROUP BY k.JourneyName, k.[Month], k.EmailName, k.LinkName, k.LinkContent
