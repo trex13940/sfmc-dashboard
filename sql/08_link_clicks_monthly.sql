@@ -18,7 +18,7 @@ FROM (
         COUNT(*) AS TotalClicks
     FROM (
         SELECT
-            j.JourneyName AS JourneyName,
+            LTRIM(RTRIM(REPLACE(REPLACE(j.JourneyName, NCHAR(9), ' '), NCHAR(160), ' '))) AS JourneyName,
             CONVERT(char(7), CAST(TODATETIMEOFFSET(s.EventDate, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2), 120) AS [Month],
             jb.EmailName AS EmailName,
             CASE WHEN ISNULL(c.LinkName, '') = '' AND c.URL LIKE '%view.belfiusdirect.be%' THEN 'ReadOnline' ELSE LEFT(CASE WHEN ISNULL(c.LinkName, '') LIKE 'http%' THEN LEFT(ISNULL(c.LinkName, ''), CASE WHEN CHARINDEX('?', ISNULL(c.LinkName, '') + '?') < CHARINDEX('#', ISNULL(c.LinkName, '') + '#') THEN CHARINDEX('?', ISNULL(c.LinkName, '') + '?') ELSE CHARINDEX('#', ISNULL(c.LinkName, '') + '#') END - 1) ELSE ISNULL(c.LinkName, '') END, 300) END AS LinkName,
@@ -27,11 +27,11 @@ FROM (
         FROM _Click c
         JOIN _Sent s ON s.JobID=c.JobID AND s.ListID=c.ListID AND s.BatchID=c.BatchID AND s.SubscriberKey=c.SubscriberKey
         JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
-        JOIN (SELECT VersionID, VersionNumber, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(JourneyName, NCHAR(9), ' '), NCHAR(10), ' '), NCHAR(13), ' '), NCHAR(160), ' '))) AS JourneyName FROM _Journey) j ON j.VersionID = ja.VersionID
+        JOIN _Journey j ON j.VersionID = ja.VersionID
         JOIN _Job jb ON jb.JobID = c.JobID
         WHERE s.EventDate >= DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 2, 0)
           AND CONVERT(char(7), CAST(TODATETIMEOFFSET(s.EventDate, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2), 120) >= CONVERT(char(7), DATEADD(month, -1, CAST(TODATETIMEOFFSET(GETDATE(), '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2)), 120)
-          AND (j.JourneyName LIKE 'MKT[_]%' OR j.JourneyName LIKE 'O__[_]%')
+          AND (j.JourneyName LIKE 'MKT[_]%' OR j.JourneyName LIKE 'O__[_]%' OR j.JourneyName LIKE ' MKT[_]%' OR j.JourneyName LIKE ' O__[_]%' OR j.JourneyName LIKE NCHAR(9) + 'MKT[_]%' OR j.JourneyName LIKE NCHAR(9) + 'O__[_]%')
     ) k
     GROUP BY k.JourneyName, k.[Month], k.EmailName, k.LinkName, k.LinkContent
 ) t

@@ -1,7 +1,7 @@
 SELECT
-    j.JourneyName                                   AS JourneyName,
+    LTRIM(RTRIM(REPLACE(REPLACE(j.JourneyName, NCHAR(9), ' '), NCHAR(160), ' '))) AS JourneyName,
     CONVERT(char(7), CAST(TODATETIMEOFFSET(s.EventDate, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2), 120)                  AS [Month],
-    LEFT(j.JourneyName, 3)                          AS Category,
+    LEFT(LTRIM(RTRIM(REPLACE(REPLACE(j.JourneyName, NCHAR(9), ' '), NCHAR(160), ' '))), 3)                          AS Category,
     COUNT(*)                                        AS Sends,
     COUNT(b.SubscriberKey)                           AS Bounces,
     SUM(CASE WHEN b.BounceCategory LIKE 'Hard%' THEN 1 ELSE 0 END)   AS HardBounces,
@@ -12,7 +12,7 @@ SELECT
 FROM _Sent s
 JOIN _JourneyActivity ja
      ON  ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
-JOIN (SELECT VersionID, VersionNumber, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(JourneyName, NCHAR(9), ' '), NCHAR(10), ' '), NCHAR(13), ' '), NCHAR(160), ' '))) AS JourneyName FROM _Journey) j
+JOIN _Journey j
      ON  j.VersionID = ja.VersionID
 LEFT JOIN _Bounce b       ON b.JobID=s.JobID  AND b.ListID=s.ListID  AND b.BatchID=s.BatchID  AND b.SubscriberKey=s.SubscriberKey  AND b.IsUnique=1
 LEFT JOIN _Open o         ON o.JobID=s.JobID  AND o.ListID=s.ListID  AND o.BatchID=s.BatchID  AND o.SubscriberKey=s.SubscriberKey  AND o.IsUnique=1
@@ -22,5 +22,5 @@ LEFT JOIN _Complaint cp   ON cp.JobID=s.JobID AND cp.ListID=s.ListID AND cp.Batc
 WHERE s.EventDate >= DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 2, 0)
   AND CONVERT(char(7), CAST(TODATETIMEOFFSET(s.EventDate, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2), 120)
       >= CONVERT(char(7), DATEADD(month, -1, CAST(TODATETIMEOFFSET(GETDATE(), '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2)), 120)
-  AND (j.JourneyName LIKE 'MKT[_]%' OR j.JourneyName LIKE 'O__[_]%')
-GROUP BY j.JourneyName, CONVERT(char(7), CAST(TODATETIMEOFFSET(s.EventDate, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2), 120), LEFT(j.JourneyName, 3)
+  AND (j.JourneyName LIKE 'MKT[_]%' OR j.JourneyName LIKE 'O__[_]%' OR j.JourneyName LIKE ' MKT[_]%' OR j.JourneyName LIKE ' O__[_]%' OR j.JourneyName LIKE NCHAR(9) + 'MKT[_]%' OR j.JourneyName LIKE NCHAR(9) + 'O__[_]%')
+GROUP BY LTRIM(RTRIM(REPLACE(REPLACE(j.JourneyName, NCHAR(9), ' '), NCHAR(160), ' '))), CONVERT(char(7), CAST(TODATETIMEOFFSET(s.EventDate, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2), 120), LEFT(LTRIM(RTRIM(REPLACE(REPLACE(j.JourneyName, NCHAR(9), ' '), NCHAR(160), ' '))), 3)
