@@ -140,7 +140,11 @@ Source : les DE `List_Info` (« Information »), `List_Newsletter`, `List_Promo`
 - À éviter : un nom de journey qui commence par un espace ou une tabulation (copier-coller). La correction le tolère, mais mieux vaut le renommer dans Journey Builder.
 
 ## Conversions (02 / 04) et audit (19) : optimisation (30/11/2026)
-- Les envois (`_Sent`) ne sont plus lus que pour les abonnés qui sont des leads de la période (`s.SubscriberID IN (... _Subscribers ... Lead_Salesforce_1 ...)`) : un envoi à un abonné qui n'est pas un lead ne pouvait de toute façon jamais être rattaché à un lead (jointure sur l'abonné). Résultats identiques, beaucoup moins de lignes à joindre, trier et fenêtrer.
+- Les envois (`_Sent`) ne sont plus lus que pour les abonnés qui sont des leads de la période (`s.SubscriberKey IN (... _Subscribers ... Lead_Salesforce_1 ...)`) : un envoi à un abonné qui n'est pas un lead ne pouvait de toute façon jamais être rattaché à un lead (jointure sur l'abonné). Résultats identiques, beaucoup moins de lignes à joindre, trier et fenêtrer.
 - Les jointures sur `_Open` et `_Click` sont limitées aux événements postérieurs à la date de début des envois (une ouverture ou un clic suit toujours l'envoi).
 - Pour relancer 04 par tranches (si le délai de 30 minutes est encore dépassé), changer ensemble les dates de la fenêtre des leads (`WHERE CreatedDate >= ... AND CreatedDate < ...`), la même fenêtre dans le filtre `ld.CreatedDate` du sous-select des envois, et `s.EventDate >= ...` (30 jours avant le début de la fenêtre des leads, laisser sans limite haute). Mode Update : les tranches s'ajoutent sans doublon (clé LeadId).
+
+## Jointures sur SubscriberKey (01/12/2026)
+- Toutes les requêtes sur les Data Views (`_Sent`, `_Open`, `_Click`, `_Bounce`, `_Unsubscribe`, `_Complaint`, `_Subscribers`) joignent et comptent maintenant sur `SubscriberKey` au lieu de `SubscriberID` (les comptages `COUNT(x.SubscriberKey)` donnent les mêmes résultats tant que la clé n'est jamais vide). Les jointures avec les leads passent par `_Subscribers.EmailAddress` puis `SubscriberKey`.
+- Relancer les requêtes quotidiennes ; les backfills ne sont nécessaires que pour comparer avec l'ancienne version (totaux `Sends`, `Opens`, `UniqueClicks` identiques attendus).
 

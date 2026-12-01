@@ -82,7 +82,7 @@ SELECT 'D3 envois de journeys (90 j) + _Subscribers', COUNT(*)
 FROM _Sent s
 JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
 JOIN _Journey j ON j.VersionID = ja.VersionID
-JOIN _Subscribers sub ON sub.SubscriberID = s.SubscriberID
+JOIN _Subscribers sub ON sub.SubscriberKey = s.SubscriberKey
 WHERE s.EventDate >= DATEADD(day, -90, GETDATE())
   AND (j.JourneyName LIKE 'MKT[_]%' OR j.JourneyName LIKE 'O__[_]%')
 UNION ALL
@@ -90,7 +90,7 @@ SELECT 'D4 + même email qu''un lead (sans condition de date)', COUNT(*)
 FROM _Sent s
 JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
 JOIN _Journey j ON j.VersionID = ja.VersionID
-JOIN _Subscribers sub ON sub.SubscriberID = s.SubscriberID
+JOIN _Subscribers sub ON sub.SubscriberKey = s.SubscriberKey
 JOIN Lead_Salesforce_1 l ON LOWER(l.Email) = LOWER(sub.EmailAddress)
 WHERE s.EventDate >= DATEADD(day, -90, GETDATE())
   AND (j.JourneyName LIKE 'MKT[_]%' OR j.JourneyName LIKE 'O__[_]%')
@@ -99,7 +99,7 @@ SELECT 'D5 + lead créé APRES l''envoi, dans les 30 jours', COUNT(*)
 FROM _Sent s
 JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
 JOIN _Journey j ON j.VersionID = ja.VersionID
-JOIN _Subscribers sub ON sub.SubscriberID = s.SubscriberID
+JOIN _Subscribers sub ON sub.SubscriberKey = s.SubscriberKey
 JOIN Lead_Salesforce_1 l ON LOWER(l.Email) = LOWER(sub.EmailAddress)
                       AND l.CreatedDate >= s.EventDate AND l.CreatedDate < DATEADD(day, 30, s.EventDate)
 WHERE s.EventDate >= DATEADD(day, -90, GETDATE())

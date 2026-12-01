@@ -8,8 +8,8 @@ SELECT
     z.Status AS LeadStatus,
     CASE WHEN z.Status = 'Signed' THEN 1 ELSE 0 END AS IsConverted,
     CASE WHEN z.OSend IS NULL THEN 0 ELSE ABS(DATEDIFF(day, CAST(CAST(TODATETIMEOFFSET(z.OSend, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2) AS date), CAST(CAST(TODATETIMEOFFSET(z.CreatedDate, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2) AS date))) END AS DaysToLead,
-    CASE WHEN o.SubscriberID IS NOT NULL THEN 1 ELSE 0 END AS Opened,
-    CASE WHEN c.SubscriberID IS NOT NULL THEN 1 ELSE 0 END AS Clicked,
+    CASE WHEN o.SubscriberKey IS NOT NULL THEN 1 ELSE 0 END AS Opened,
+    CASE WHEN c.SubscriberKey IS NOT NULL THEN 1 ELSE 0 END AS Clicked,
     ISNULL(z.OProd, 'N/A') AS Product,
     ISNULL(z.OGroup, z.AnyGroup) AS LeadProduct,
     ojb.EmailName AS EmailName,
@@ -53,7 +53,7 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                              MIN(CASE WHEN x.IsOffer = 1 AND x.ProdOk = 1 AND x.EventDate <= DATEADD(day, 70, x.CreatedDate) THEN x.EventDate END) OVER (PARTITION BY x.LeadId) AS FirstOffer
                       FROM (SELECT l.Id AS LeadId, l.Email AS Email, l.Status AS Status, l.CreatedDate AS CreatedDate, l.Page_Origin__c AS PageOrigin,
                ISNULL(lm.ProductGroup, 'OTHER') AS LeadGroup,
-               CASE WHEN sub.SubscriberID IS NULL THEN 0 ELSE 1 END AS SubFound,
+               CASE WHEN sub.SubscriberKey IS NULL THEN 0 ELSE 1 END AS SubFound,
                CASE WHEN j.JourneyName IS NULL THEN 0 ELSE 1 END AS Cand,
                CASE WHEN j.JourneyName IS NOT NULL AND (j.Prod = 'ALL' OR j.JGroup = ISNULL(lm.ProductGroup, 'OTHER')) THEN 1 ELSE 0 END AS ProdOk,
                CASE WHEN j.JourneyName IS NULL THEN NULL
@@ -63,14 +63,14 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                     ELSE NULL END AS Kind,
                CASE WHEN j.JourneyName LIKE 'ODD[_]OFF[_]%' THEN 1 ELSE 0 END AS IsOffer,
                l.LastModifiedDate AS LastModifiedDate,
-               j.EventDate AS EventDate, j.JobID AS JobID, j.ListID AS ListID, j.BatchID AS BatchID, j.SubscriberID AS SendSub,
+               j.EventDate AS EventDate, j.JobID AS JobID, j.ListID AS ListID, j.BatchID AS BatchID, j.SubscriberKey AS SendSub,
                j.JourneyName AS JourneyName, j.Prod AS JProd
         FROM (SELECT Id, Email, Status, CreatedDate, LastModifiedDate, Page_Origin__c
               FROM Lead_Salesforce_1
               WHERE CreatedDate >= '20260531 16:00:00' AND CreatedDate < '20261201 00:00:00') l
         LEFT JOIN DASH_Product_Map lm ON lm.Source = 'LEAD' AND UPPER(l.Page_Origin__c) LIKE lm.Value
         LEFT JOIN _Subscribers sub ON sub.EmailAddress = l.Email
-        LEFT JOIN (SELECT s.SubscriberID AS SubscriberID, s.EventDate AS EventDate, s.JobID AS JobID, s.ListID AS ListID, s.BatchID AS BatchID,
+        LEFT JOIN (SELECT s.SubscriberKey AS SubscriberKey, s.EventDate AS EventDate, s.JobID AS JobID, s.ListID AS ListID, s.BatchID AS BatchID,
                           j0.JourneyName AS JourneyName, j0.Prod AS Prod, j0.JGroup AS JGroup
                    FROM _Sent s
                    JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
@@ -92,13 +92,13 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                                      AND LEN(pm.Value) = (SELECT MAX(LEN(p2.Value)) FROM DASH_Product_Map p2
                                                           WHERE p2.Source = 'EMAIL' AND UPPER(e.Prod + '|' + e.JourneyName) LIKE p2.Value)) j0 ON j0.VersionID = ja.VersionID
                    WHERE s.EventDate >= '20260430 00:00:00'
-                     AND s.SubscriberID IN (SELECT sb.SubscriberID FROM _Subscribers sb
+                     AND s.SubscriberKey IN (SELECT sb.SubscriberKey FROM _Subscribers sb
                                             WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260531 16:00:00' AND ld.CreatedDate < '20261201 00:00:00'))) j
-               ON j.SubscriberID = sub.SubscriberID
+               ON j.SubscriberKey = sub.SubscriberKey
               AND j.EventDate > DATEADD(day, -30, l.CreatedDate)
               AND j.EventDate <= DATEADD(day, 126, l.CreatedDate)) x) u) v) w) y
     GROUP BY y.LeadId) z
-LEFT JOIN _Open o ON o.JobID = z.OJob AND o.ListID = z.OList AND o.BatchID = z.OBatch AND o.SubscriberID = z.OSub AND o.IsUnique = 1 AND o.EventDate >= '20260430 00:00:00'
-LEFT JOIN _Click c ON c.JobID = z.OJob AND c.ListID = z.OList AND c.BatchID = z.OBatch AND c.SubscriberID = z.OSub AND c.IsUnique = 1 AND c.EventDate >= '20260430 00:00:00'
+LEFT JOIN _Open o ON o.JobID = z.OJob AND o.ListID = z.OList AND o.BatchID = z.OBatch AND o.SubscriberKey = z.OSub AND o.IsUnique = 1 AND o.EventDate >= '20260430 00:00:00'
+LEFT JOIN _Click c ON c.JobID = z.OJob AND c.ListID = z.OList AND c.BatchID = z.OBatch AND c.SubscriberKey = z.OSub AND c.IsUnique = 1 AND c.EventDate >= '20260430 00:00:00'
 LEFT JOIN _Job ojb ON ojb.JobID = z.OJob
 LEFT JOIN _Job cjb ON cjb.JobID = z.CJob
