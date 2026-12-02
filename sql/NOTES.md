@@ -163,3 +163,21 @@ Source : les DE `List_Info` (« Information »), `List_Newsletter`, `List_Promo`
 - **Lecture** : `SELECT [Month], Change, ClickEvidence, COUNT(*) AS Leads FROM DASH_Audit_Clicks GROUP BY [Month], Change, ClickEvidence`. À regarder : la part de leads dont l'origine actuelle a `OriginEvidence` = 0 (aucun clic), et le nombre de `Other email` (leads qui changeraient d'attribution).
 - **Limites** : un mois de leads à la fois (dates en tête, comme la 19) ; les clics après la création du lead sont ignorés, mais les liens cliqués avant et après le même envoi sont regroupés (le premier clic fixe la date). Requête non exécutée à la rédaction : tester d'abord sur une semaine de leads.
 
+## Conversions en trois requêtes (02a-c quotidienne, 04a-c backfill) — 02/12/2026
+La requête unique 02 / 04 dépassait le délai de 30 minutes. Elle est découpée en trois activités à lancer **dans cet ordre** (une automation à trois étapes) :
+
+| Étape | Fichiers | Rôle | DE cible | Mode |
+|---|---|---|---|---|
+| A | `02a_conv_leads.sql` / `04a_backfill_conv_leads.sql` | leads valides de la période (adresse valide, hors domaines de test), groupe produit, abonné correspondant | `DASH_Conv_Leads` | Overwrite |
+| B | `02b_conv_sends.sql` / `04b_backfill_conv_sends.sql` | envois des journeys de ces abonnés (la partie qui lit `_Sent`) avec le produit de chaque journey | `DASH_Conv_Sends` | Overwrite |
+| C | `02c_conv_attribution.sql` / `04c_backfill_conv_attribution.sql` | attribution (mêmes règles qu'avant), ouvert / cliqué, noms d'emails | `DASH_Conversions` | Update |
+
+- **Structures** (créer les deux DE intermédiaires, sans clé primaire) :
+  - `DASH_Conv_Leads` : LeadId Text(50), Email Text(254), Status Text(100), CreatedDate Date, LastModifiedDate Date, PageOrigin Text(200), LeadGroup Text(50), SubFound Number, SubID Decimal(18,0) (peut être vide).
+  - `DASH_Conv_Sends` : SubID Decimal(18,0), EventDate Date, JobID Number, ListID Number, BatchID Number, JourneyName Text(200), Prod Text(30), JGroup Text(30).
+- **Pourquoi c'est plus rapide** : seule l'étape B lit les Data Views volumineuses (`_Sent`), et uniquement pour les abonnés qui sont des leads. L'étape C, qui porte les fonctions de fenêtrage (classements, sommes), ne lit plus que deux petites DE ; ses seules lectures de Data Views sont `_Open`, `_Click` et `_Job`, limitées aux événements de la période.
+- **Mêmes résultats** que la requête unique : jointures et règles inchangées (le groupe produit du lead, le produit du journey, les fenêtres de -30 à +126 jours, le choix de l'email d'origine et de l'email de signature). Un lead dont le produit est dans plusieurs groupes a toujours une ligne par groupe dans `DASH_Conv_Leads`.
+- **Dates (backfill 04)** : à changer dans les trois fichiers : fenêtre des leads dans A, début des envois dans B, même date de début dans les jointures `_Open` / `_Click` de C. Dans les fichiers 02 (quotidiens) tout est relatif à la date du jour.
+- **Si l'étape B dépasse encore le délai** : la lancer en deux fois (première moitié de la période en Overwrite, seconde en **Append**, avec une borne haute `s.EventDate < ...` ajoutée).
+- Les requêtes d'origine `02_conversions.sql` et `04_backfill_conversions.sql` sont conservées telles quelles (version en une seule requête) ; la 19 (audit) et la 30 (clics) restent des requêtes uniques.
+
