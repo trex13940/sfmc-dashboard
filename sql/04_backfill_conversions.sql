@@ -68,7 +68,7 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
         FROM (SELECT Id, Email, Status, CreatedDate, LastModifiedDate, Page_Origin__c
               FROM Lead_Salesforce_1
               WHERE CreatedDate >= '20260630 16:00:00' AND CreatedDate < DATEADD(day, 1, GETDATE())
-                AND Email LIKE '_%@_%._%' AND Email NOT LIKE '% %' AND Email NOT LIKE '%@%@%' AND Email NOT LIKE '%..%' AND Email NOT LIKE '%@.%' AND Email NOT LIKE '%.@%' AND Email NOT LIKE '.%' AND Email NOT LIKE '%.' AND Email NOT LIKE '%@belfius.be' AND Email NOT LIKE '%@belins.be' AND Email NOT LIKE '%@belfiusdirect.be' AND Email NOT LIKE '%@coronadirect.be' AND Email NOT LIKE '%@%.belfius.be' AND Email NOT LIKE '%@%.belins.be' AND Email NOT LIKE '%@%.belfiusdirect.be' AND Email NOT LIKE '%@%.coronadirect.be') l
+                AND Email LIKE '_%@_%._%' AND Email NOT LIKE '% %' AND Email NOT LIKE '%@%@%' AND Email NOT LIKE '%..%' AND Email NOT LIKE '%@.%' AND Email NOT LIKE '%.@%' AND Email NOT LIKE '.%' AND Email NOT LIKE '%.' AND Email NOT LIKE '%@belfius.be' AND Email NOT LIKE '%@belins.be' AND Email NOT LIKE '%@belfiusdirect.be' AND Email NOT LIKE '%@coronadirect.be') l
         LEFT JOIN DASH_Product_Map lm ON lm.Source = 'LEAD' AND UPPER(l.Page_Origin__c) LIKE lm.Value
         LEFT JOIN _Subscribers sub ON sub.EmailAddress = l.Email
         LEFT JOIN (SELECT s.SubscriberID AS SubscriberID, s.EventDate AS EventDate, s.JobID AS JobID, s.ListID AS ListID, s.BatchID AS BatchID,
@@ -93,7 +93,7 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                                                           WHERE p2.Source = 'EMAIL' AND UPPER(e.Prod + '|' + e.JourneyName) LIKE p2.Value)) j0 ON j0.VersionID = ja.VersionID
                    WHERE s.EventDate >= '20260530 00:00:00'
                      AND s.SubscriberID IN (SELECT sb.SubscriberID FROM _Subscribers sb
-                                            WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260630 16:00:00' AND ld.CreatedDate < DATEADD(day, 1, GETDATE()) AND ld.Email LIKE '_%@_%._%' AND ld.Email NOT LIKE '% %' AND ld.Email NOT LIKE '%@%@%' AND ld.Email NOT LIKE '%..%' AND ld.Email NOT LIKE '%@.%' AND ld.Email NOT LIKE '%.@%' AND ld.Email NOT LIKE '.%' AND ld.Email NOT LIKE '%.' AND ld.Email NOT LIKE '%@belfius.be' AND ld.Email NOT LIKE '%@belins.be' AND ld.Email NOT LIKE '%@belfiusdirect.be' AND ld.Email NOT LIKE '%@coronadirect.be' AND ld.Email NOT LIKE '%@%.belfius.be' AND ld.Email NOT LIKE '%@%.belins.be' AND ld.Email NOT LIKE '%@%.belfiusdirect.be' AND ld.Email NOT LIKE '%@%.coronadirect.be'))) j
+                                            WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260630 16:00:00' AND ld.CreatedDate < DATEADD(day, 1, GETDATE()) AND ld.Email LIKE '_%@_%._%' AND ld.Email NOT LIKE '% %' AND ld.Email NOT LIKE '%@%@%' AND ld.Email NOT LIKE '%..%' AND ld.Email NOT LIKE '%@.%' AND ld.Email NOT LIKE '%.@%' AND ld.Email NOT LIKE '.%' AND ld.Email NOT LIKE '%.' AND ld.Email NOT LIKE '%@belfius.be' AND ld.Email NOT LIKE '%@belins.be' AND ld.Email NOT LIKE '%@belfiusdirect.be' AND ld.Email NOT LIKE '%@coronadirect.be'))) j
                ON j.SubscriberID = sub.SubscriberID
               AND j.EventDate > DATEADD(day, -30, l.CreatedDate)
               AND j.EventDate <= DATEADD(day, 126, l.CreatedDate)) x) u) v) w) y

@@ -28,7 +28,7 @@ Les étapes A, B et C plus bas restent la référence détaillée des changement
 - [x] **Listes de publication** : statuts `Active` et `Unsubscribed` confirmés, chiffres validés.
 - [x] **Journeys dont le nom commence par une espace ou une tabulation** (ex. BlackDealsRetargeting) : retrouvés grâce à la correction des requêtes (le renommage n'est pas possible tant que le journey est actif).
 - [x] **Backfills** (03, 07, 09, 11, 14, 16) sur le semestre en cours, six mois d'un coup : passent dans les 30 minutes. Date de fin = jour de lancement (`DATEADD(day, 1, GETDATE())`) ; juin 2026 est volontairement exclu (envois sortis des Data Views).
-- [x] **Conversions** : le backfill en trois étapes (04a, 04b, 04c) passe ; les leads de test déjà écrits dans `DASH_Conversions` ont été retirés (04 en Overwrite une fois) et le filtre (adresse valide, domaines internes et sous-domaines exclus) fonctionne.
+- [x] **Conversions** : le backfill en trois étapes (04a, 04b, 04c) passe ; les leads de test déjà écrits dans `DASH_Conversions` ont été retirés (04 en Overwrite une fois) et le filtre (adresse valide, domaines internes exclus ; les sous-domaines comme `@xxx.belfius.be` restent éligibles, ce sont des leads saisis par un agent bancaire pour un client) fonctionne.
 - [x] **Attribution des leads** : la logique actuelle est conservée (pas de développement web pour transmettre les UTM).
 
 **À tester**
