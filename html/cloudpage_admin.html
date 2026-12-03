@@ -468,7 +468,7 @@ function handlePost() {
       var pv = {}, pi;
       for (pi = 0; pi < PERM_ROLES.length; pi++) {
         var pr = PERM_ROLES[pi], pl = req[pr];
-        if (pl !== undefined && !(pl instanceof Array)) { return { error: "invalid tab list for " + pr }; }
+        if (pl !== undefined && (pl === null || typeof pl !== "object" || typeof pl.length !== "number")) { return { error: "invalid tab list for " + pr }; }   /* pas de instanceof Array : un tableau issu de ParseJSON ne le satisfait pas dans SFMC */
         var nl = normTabs(pl || []);
         if (pl && pl.length !== nl.length) { return { error: "unknown tab in the list of " + pr }; }
         if (pr === "basic" && !nl.length) { return { error: "the basic role needs at least one tab" }; }
