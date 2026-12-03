@@ -1970,7 +1970,7 @@ async function load(){
     JORIG.clear(); for (const k of ['kpi','conv','email']) if (Array.isArray(j[k])) remapRows(j[k], jmFields[k]);
     DV++; D = {convLazy:!Array.isArray(j.conv), kpi:j.kpi||[], conv:j.conv||[], email:j.email||[], domain:j.domain||[], loading:new Set(['conv','email','domain','daily'].filter(x=>!Array.isArray(j[x]) && partOk(x))), daily:[], sender:null, senderErr:'', linksByJ:{}, linksErr:{}, sms:null, aud:null, audErr:'', generatedMs:j.generatedMs||0};
     LOADING = {}; $('warn').hidden = true;
-    $('gen').textContent = 'Data as of '+(j.generatedMs ? new Intl.DateTimeFormat('fr-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels',timeZoneName:'short'}).format(new Date(j.generatedMs)) : '–')+' · months in CET/CEST';
+    $('gen').textContent = 'Data as of '+(j.generatedMs ? new Intl.DateTimeFormat('fr-BE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Brussels',timeZoneName:'short'}).format(new Date(j.generatedMs)) : '–')+' · months in CET/CEST'+(ROLE ? ' · access: '+ROLE.role+(ROLE.role==='admin' && !ROLE.adminUrl ? ' (set admin_url in the admin page to show the Admin button)' : '') : ' · access: all (the API does not return an access level: republish cloudpage_api.html)');
     showWarn(j.warnings);
     document.body.classList.remove('loading'); setup(); if (!can(S.tab)) S.tab = firstTab(); if (DEF && !can(DEF.tab)) DEF.tab = firstTab(); selectTab(S.tab);
     /* leads, email-level and domain data come in separate requests (each has its own time limit): the journeys appear first */
