@@ -17,48 +17,31 @@ screenshots/  captures de chaque page, dans l'ordre d'affichage (données fictiv
 
 Les demandes ci-dessous (faites à partir de 16 h le 27/11/2026) sont **implémentées et poussées, mais jamais exécutées dans Marketing Cloud** : elles ont été validées uniquement sur des données fictives (navigateurs Chromium et WebKit), des tests de logique SQL sur une base de test (DuckDB) et un contrôle de syntaxe T-SQL / JavaScript ES3. Les premiers essais réels peuvent donc révéler des écarts (noms de champs, performance, délais d'exécution).
 
-### À faire maintenant (depuis la dernière revue du 28/11/2026)
-Les cases ci-dessous regroupent **tout ce qu'il faut créer, modifier et vérifier** pour les changements faits depuis la revue des pages réelles (lignes 16 à 20 du tableau de l'étape C). Les étapes A, B et C plus bas restent la référence détaillée des changements plus anciens.
+### À faire maintenant (état au 03/12/2026)
+Les étapes A, B et C plus bas restent la référence détaillée des changements plus anciens. Cette section ne garde que l'**état réel** après les essais dans Marketing Cloud.
 
-**1. Créer ou modifier des data extensions**
-- [ ] **Créer `DASH_Journey_KPI_Daily`** (Highlights) : **JourneyName** Text(200) et **SendDay** Text(10) en clé primaire ; Category Text(3) ; Sends, Bounces, HardBounces, Opens, UniqueClicks, Unsubscribes, Complaints (Number).
-- [ ] **Créer `DASH_Journey_Map`** (regroupement des journeys) : **JourneyName** Text(200) en clé primaire ; Alias Text(100).
-- [ ] **`DASH_PubList_Snapshot`** : le champ `Status` doit être de longueur **20 ou plus** (la valeur « Not a subscriber » fait 16 caractères). Clé primaire sur AsOf, ListName, Status et Contract. `DASH_PubList_Monthly` ne contient que All Subscribers.
+**Fait et confirmé**
+- [x] **Sécurité** : clés régénérées, adresse IP temporaire retirée de `DASH_IP_Allowlist`.
+- [x] **Rôles basic / medium / admin** : trois clés, droits par onglet (section *Access management*), `admin_url` renseigné, les trois CloudPages republiées ensemble, droits vérifiés dans le dashboard.
+- [x] **Data extensions et requêtes** : `DASH_Journey_KPI_Daily` et `DASH_Journey_Map` créées, requêtes 27 et 28 lancées.
+- [x] **Sender rating** : automation `SenderRating` passée à une exécution par jour, affichage validé (score, détail du score, 3 derniers mois).
+- [x] **Listes de publication** : statuts `Active` et `Unsubscribed` confirmés, chiffres validés.
+- [x] **Journeys dont le nom commence par une espace ou une tabulation** (ex. BlackDealsRetargeting) : retrouvés grâce à la correction des requêtes (le renommage n'est pas possible tant que le journey est actif).
+- [x] **Backfills** (03, 07, 09, 11, 14, 16) sur le semestre en cours, six mois d'un coup : passent dans les 30 minutes. Date de fin = jour de lancement (`DATEADD(day, 1, GETDATE())`) ; juin 2026 est volontairement exclu (envois sortis des Data Views).
+- [x] **Conversions** : le backfill en trois étapes (04a, 04b, 04c) passe ; les leads de test déjà écrits dans `DASH_Conversions` ont été retirés (04 en Overwrite une fois) et le filtre (adresse valide, domaines internes et sous-domaines exclus) fonctionne.
+- [x] **Attribution des leads** : la logique actuelle est conservée (pas de développement web pour transmettre les UTM).
 
-**2. Automation Studio**
-- [ ] **Ajouter `sql/28_journey_kpi_daily.sql`** → DASH_Journey_KPI_Daily, mode **Overwrite**, une exécution par jour (indépendante des autres requêtes). La lancer une fois.
-- [ ] **Ajouter `sql/27_journey_map.sql`** → DASH_Journey_Map, mode **Update**, après la requête 01. La lancer une fois.
-- [ ] **Recoller `sql/23_publist_snapshot.sql`** (nouvelle version : champs `[Subscriber Key]` et `[Status]` des DE de listes, libellé « Not a subscriber ») puis relancer 23 ; lancer **une fois** `25_backfill_publist_monthly.sql` ; garder 23 et 24 en quotidien (Update).
+**À tester**
+- [ ] **Requêtes quotidiennes** (01, 06, 08, 10, 15, 28, restées sur `SubscriberKey`) : regarder la durée du prochain passage de l'automation ; si l'une dépasse ou approche les 30 minutes, la remettre sur `SubscriberID` (le backfill l'a montré plus rapide).
+- [ ] **Conversions quotidiennes en trois étapes** (`02a_conv_leads.sql`, `02b_conv_sends.sql`, `02c_conv_attribution.sql`, dans cet ordre, vers `DASH_Conv_Leads` et `DASH_Conv_Sends` en Overwrite puis `DASH_Conversions` en Update) : à mettre dans l'automation quotidienne à la place de `02_conversions.sql` et à tester (durée, nombre de lignes comparé à la version unique).
 
-**2 bis. Sender rating** (solution SenderRating déjà installée)
-- [ ] Automation `SenderRating` : l'historique est déjà construit (la documentation de la solution autorise de réduire la fréquence après 24 h) : la passer de toutes les 15 minutes à **une exécution par jour**. La semaine en cours sera alors mise à jour une fois par jour.
-- [ ] Vérifier que la DE `WeeklyStats` a bien la clé externe `WeeklyStats` (sinon renseigner `sender_weekly_de` dans les réglages de l'admin).
-
-**3. Republier les 3 CloudPages ensemble** (les trois fichiers vont ensemble : le dashboard lit des parties de l'API qui n'existent pas dans l'ancienne version)
-- [ ] `html/cloudpage_api.html` : parties `daily` et `conv` par mois (`&m=aaaa-mm`) ou par jour (`&d=aaaa-mm-jj`).
-- [ ] `html/cloudpage_dashboard.html` : onglet Highlights, regroupement des journeys, vue Provinces seule, comparaisons en %, mise en page mobile, 191 Ko.
-- [ ] `html/cloudpage_admin.html` : bandeau et composants alignés sur le dashboard, onglet **Journey names**, recherche et suppression groupée des IP.
-
-**4. Réglages dans la page admin**
-- [ ] Onglet **Journey names** : donner le même nom convivial aux journeys équivalentes (ancienne et nouvelle version), par exemple `MileageRenewal` pour `OKM_SCE2_VEH_MileageScenario2_ongoing` et `OKM_SCE2_VEH_MileageRenewal_ongoing`.
-- [ ] Onglet **Settings** : `reco_gap_pt` est maintenant un **écart relatif en %** (défaut 10 ; l'ancien défaut était 5 points). Le revoir s'il avait été personnalisé.
-- [ ] Facultatif : `journey_map_de` et `journey_map_name` si la DE ne s'appelle pas `DASH_Journey_Map`.
-
-**5. Sécurité (à faire en premier)**
-- [ ] Le fichier `help` du dépôt contenait les liens avec les clés d'accès et le dépôt GitHub est **public** : **régénérer les deux clés** (onglet *Settings* > *Access keys*, bouton Generate), puis supprimer le fichier `help` ou rendre le dépôt privé. Les anciennes clés restent dans l'historique git : les considérer comme compromises.
-- [ ] Nettoyer `DASH_IP_Allowlist` (25 entrées au moment de la revue) : retirer la plage temporaire `160.79.106.0/24` et les adresses isolées sans description dont vous n'avez plus besoin.
-
-**6. Vérifications dans Marketing Cloud** (ouvrir les URL de l'API avec `?k=<clé>`)
-- [ ] `&part=daily` : répond en moins de 30 s avec les ~45 derniers jours.
-- [ ] `&part=conv&m=2026-11` (puis `&d=2026-11-15` si le mois dépasse le délai) : le mois répond sans « maximum time allowed ».
-- [ ] `&part=sender` : renvoie les semaines de `WeeklyStats` avec `"hasScore":true` si les champs de score existent.
-- [ ] Onglet Highlights : cartes, campagnes MKT envoyées et « Needs attention » s'affichent ; les noms de campagnes ouvrent Journey analysis ; la carte « Sender score » ouvre Insights › Sender rating.
-- [ ] Insights › Publication lists : All Subscribers affiche ses membres actifs (les statuts sont normalisés en minuscules / majuscules) et la ligne « Not a subscriber » apparaît si des membres de listes ne sont pas dans All Subscribers.
-- [ ] Après avoir nommé des journeys : Journeys, Journey analysis (liens) et Recommendations les regroupent bien.
-
-**7. Informations que j'attends de vous**
-- Résultat de `SELECT TOP 5 *` sur `List_Info`, `List_Newsletter`, `List_Promo` et `List_Survey` (partie A de `sql/26_probe_lists.sql`) et la répartition des valeurs de `Status` (partie B) : pour confirmer « Active » et ajouter les inscrits / désinscrits par liste s'il existe des colonnes de date.
-- Les couples de journeys qui ne fusionnent pas comme prévu (le nom convivial ne remplace que la partie « campagne » ; famille, type, produit et période doivent être identiques).
+**À faire**
+- [ ] **Journeys PROMO de l'été** : `PromoOffers_072026` (vérifier sa présence dans `DASH_Journey_KPI_Monthly` après le backfill de juillet et comparer son nombre d'envois à Intelligence Reports) ; `PromoLastChanceFR/NL_062026` (envoyés en juin : perte acceptée) ; chercher d'éventuels autres journeys PROMO absents.
+- [ ] **Audit de l'attribution des leads** (requêtes 19 à 22) : lancer, examiner `DASH_Audit_Months`, `DASH_Audit_Summary`, `DASH_Audit_Signed` et signaler les cas qui paraissent faux ; confirmer l'hypothèse `Contact_Salesforce_1.Email` = email du lead.
+- [ ] **Requête 20** (leads créés par mois) : décider si elle doit appliquer les mêmes filtres que les conversions (adresse valide, domaines internes exclus) pour que l'audit compare des chiffres équivalents.
+- [ ] **Étude « emails cliqués »** (`sql/30_audit_click_origin.sql`, Query Studio 2) : nommer les liens des pages produits `PageProduit(Produit)` et vers le funnel `Funnel(Produit)` avec les **codes de groupe produit** (CAR, MOT, PET, RENTERS, OWNER, FAM, ASS, FUN...) ; lancer la requête sur une semaine de leads puis un mois ; me donner les comptes par `Change` et `ClickEvidence` (part des leads sans clic, nombre de leads qui changeraient d'origine).
+- [ ] **Au prochain semestre** : dans les backfills, remplacer seulement la date de début (`20261231 17:00:00`).
+- [ ] **Facultatif** : supprimer l'ancienne clé `token` (page admin, *Settings* > *Access keys*) si elle existe encore ; vérifier `reco_gap_pt` (écart relatif en %, défaut 10) s'il avait été personnalisé ; donner un nom convivial aux journeys équivalentes (onglet *Journey names*) ; `journey_map_de` / `journey_map_name` seulement si la DE ne s'appelle pas `DASH_Journey_Map`.
 
 ### Étape A : fichiers à recoller (les 3 CloudPages, nouveaux chemins `html/`)
 | Fichier | Contenu |
