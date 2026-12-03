@@ -41,7 +41,7 @@ MKT_ ou Oxx_
 Tous les fichiers des automations sont **sans commentaire** (Automation Studio les refuse parfois).
 
 ## Dates des backfills (03, 04, 07, 09, 11, 14)
-Dates en CST (heure des Data Views), au format `AAAAMMJJ hh:mm:ss`. Par défaut du **01/07/2026 00:00 CEST (= 30/06/2026 16:00 CST) au 01/01/2027 00:00 CET (= 31/12/2026 17:00 CST)** : le second semestre 2026 complet (le semestre en cours ; juin est retiré, ses envois sortent des Data Views). Au prochain semestre, remplacer ces deux dates (début `20261231 17:00:00`, fin `20270630 16:00:00`). En cas de timeout (30 min), lancer plusieurs fois en changeant les deux dates du `WHERE s.EventDate` (envois) :
+Dates en CST (heure des Data Views), au format `AAAAMMJJ hh:mm:ss`. Par défaut du **01/07/2026 00:00 CEST (= 30/06/2026 16:00 CST) jusqu'au jour de lancement de l'automation inclus** : la borne haute est `DATEADD(day, 1, GETDATE())` (demain à la même heure, heure des Data Views), donc tout ce qui existe jusqu'à maintenant est pris, sans date de fin à mettre à jour. Juin est retiré (ses envois sortent des Data Views). Au prochain semestre, remplacer seulement la date de début (`20261231 17:00:00`). Pour découper par mois (timeout), remplacer la borne haute par la date de fin du mois (tableau ci-dessous). En cas de timeout (30 min), lancer plusieurs fois en changeant les deux dates du `WHERE s.EventDate` (envois) :
 
 | Mois belge | >= | < |
 |---|---|---|

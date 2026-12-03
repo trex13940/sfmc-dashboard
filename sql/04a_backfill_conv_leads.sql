@@ -10,5 +10,5 @@ SELECT l.Id AS LeadId,
 FROM Lead_Salesforce_1 l
 LEFT JOIN DASH_Product_Map lm ON lm.Source = 'LEAD' AND UPPER(l.Page_Origin__c) LIKE lm.Value
 LEFT JOIN _Subscribers sub ON sub.EmailAddress = l.Email
-WHERE l.CreatedDate >= '20260630 16:00:00' AND l.CreatedDate < '20261231 17:00:00'
+WHERE l.CreatedDate >= '20260630 16:00:00' AND l.CreatedDate < DATEADD(day, 1, GETDATE())
   AND l.Email LIKE '_%@_%._%' AND l.Email NOT LIKE '% %' AND l.Email NOT LIKE '%@%@%' AND l.Email NOT LIKE '%..%' AND l.Email NOT LIKE '%@.%' AND l.Email NOT LIKE '%.@%' AND l.Email NOT LIKE '.%' AND l.Email NOT LIKE '%.' AND l.Email NOT LIKE '%@belfius.be' AND l.Email NOT LIKE '%@belins.be' AND l.Email NOT LIKE '%@belfiusdirect.be' AND l.Email NOT LIKE '%@coronadirect.be'

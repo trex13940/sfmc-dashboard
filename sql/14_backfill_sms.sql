@@ -28,7 +28,7 @@ FROM (
               WHERE a.rn = 1) jn
              ON t.JBActivityID = jn.ActivityID
         WHERE t.CreateDateTime >= '20260630 16:00:00'
-          AND t.CreateDateTime < '20261231 17:00:00'
+          AND t.CreateDateTime < DATEADD(day, 1, GETDATE())
           AND (t.IsTest = 0 OR t.IsTest IS NULL)
           AND (jn.JourneyName LIKE 'MKT[_]%' OR jn.JourneyName LIKE 'O__[_]%')
         GROUP BY jn.JourneyName, jn.ActivityName, t.SubscriberKey, t.CreateDateTime, t.JBActivityID
