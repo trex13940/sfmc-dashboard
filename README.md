@@ -17,31 +17,37 @@ screenshots/  captures de chaque page, dans l'ordre d'affichage (données fictiv
 
 Les demandes ci-dessous (faites à partir de 16 h le 27/11/2026) sont **implémentées et poussées, mais jamais exécutées dans Marketing Cloud** : elles ont été validées uniquement sur des données fictives (navigateurs Chromium et WebKit), des tests de logique SQL sur une base de test (DuckDB) et un contrôle de syntaxe T-SQL / JavaScript ES3. Les premiers essais réels peuvent donc révéler des écarts (noms de champs, performance, délais d'exécution).
 
-### À faire maintenant (état au 03/12/2026)
-Les étapes A, B et C plus bas restent la référence détaillée des changements plus anciens. Cette section ne garde que l'**état réel** après les essais dans Marketing Cloud.
+### À faire maintenant (état au 04/12/2026)
+Les étapes A, B et C plus bas restent la référence détaillée des changements plus anciens. Cette section ne garde que l'**état réel** après les essais dans Marketing Cloud et les revues de l'équipe d'agents (SQL : `docs/revue_sql_2026-12-04.md`, design : `docs/revue_design_2026-12-04.md`).
 
 **Fait et confirmé**
 - [x] **Sécurité** : clés régénérées, adresse IP temporaire retirée de `DASH_IP_Allowlist`.
-- [x] **Rôles basic / medium / admin** : trois clés, droits par onglet (section *Access management*), `admin_url` renseigné, les trois CloudPages republiées ensemble, droits vérifiés dans le dashboard.
+- [x] **Rôles basic / medium / admin** : trois clés, droits par onglet (*Access management*), `admin_url` renseigné, droits vérifiés dans le dashboard ; engrenage admin sur la ligne des onglets.
 - [x] **Data extensions et requêtes** : `DASH_Journey_KPI_Daily` et `DASH_Journey_Map` créées, requêtes 27 et 28 lancées.
-- [x] **Sender rating** : automation `SenderRating` passée à une exécution par jour, affichage validé (score, détail du score, 3 derniers mois).
-- [x] **Listes de publication** : statuts `Active` et `Unsubscribed` confirmés, chiffres validés.
-- [x] **Journeys dont le nom commence par une espace ou une tabulation** (ex. BlackDealsRetargeting) : retrouvés grâce à la correction des requêtes (le renommage n'est pas possible tant que le journey est actif).
-- [x] **Backfills** (03, 07, 09, 11, 14, 16) sur le semestre en cours, six mois d'un coup : passent dans les 30 minutes. Date de fin = jour de lancement (`DATEADD(day, 1, GETDATE())`) ; juin 2026 est volontairement exclu (envois sortis des Data Views).
-- [x] **Conversions** : le backfill en trois étapes (04a, 04b, 04c) passe ; les leads de test déjà écrits dans `DASH_Conversions` ont été retirés (04 en Overwrite une fois) et le filtre (adresse valide, domaines internes exclus ; les sous-domaines comme `@xxx.belfius.be` restent éligibles, ce sont des leads saisis par un agent bancaire pour un client) fonctionne.
+- [x] **Sender rating**, **listes de publication** (statuts `Active` / `Unsubscribed`) : validés.
+- [x] **Journeys dont le nom commence par une espace ou une tabulation** : retrouvés grâce à la correction des requêtes (le renommage n'est pas possible tant que le journey est actif).
+- [x] **Backfills** (03, 07, 09, 11, 14, 16) sur le semestre en cours, six mois d'un coup, dans les 30 minutes. Date de fin = jour de lancement ; juin 2026 est exclu (envois sortis des Data Views, perte acceptée).
+- [x] **Conversions** : le backfill en trois étapes (04a, 04b, 04c) passe ; leads de test retirés de `DASH_Conversions` ; filtre en place (adresse valide, domaines internes exclus ; les sous-domaines comme `@xxx.belfius.be` restent éligibles : leads saisis par un agent bancaire).
 - [x] **Attribution des leads** : la logique actuelle est conservée (pas de développement web pour transmettre les UTM).
 
+**À déployer (derniers changements poussés)**
+- [ ] **Republier `cloudpage_dashboard.html` et `cloudpage_admin.html`** (revue design : infobulles au format belge, mode sombre, notes repliables, admin lisible sur mobile, bouton Save à deux états). L'API et les DE ne changent pas.
+- [ ] **Remplacer dans Automation Studio** les requêtes `24_publist_monthly.sql`, `25_backfill_publist_monthly.sql`, `02a`, `02c`, `04a`, `04c` par les nouvelles versions, puis **relancer `25` une fois** (répare les mois de janvier 2025 et les valeurs de M-2 déjà écrasées par l'ancienne 24).
+- [ ] **`DASH_Conv_Leads`** : l'adresse email et la page d'origine ne sont plus copiées ; supprimer les colonnes `Email` et `PageOrigin` de la DE (facultatif, elles resteront vides).
+- [ ] **Longueurs de champs** : `DASH_Conversions.Product` Text(30), `DASH_Conversions.LeadProduct` Text(50) et, si elle existe, `DASH_Audit_Leads.PageOrigin` Text(200) (évite « String or binary data would be truncated »).
+
 **À tester**
-- [ ] **Requêtes quotidiennes** (01, 06, 08, 10, 15, 28, restées sur `SubscriberKey`) : regarder la durée du prochain passage de l'automation ; si l'une dépasse ou approche les 30 minutes, la remettre sur `SubscriberID` (le backfill l'a montré plus rapide).
-- [ ] **Conversions quotidiennes en trois étapes** (`02a_conv_leads.sql`, `02b_conv_sends.sql`, `02c_conv_attribution.sql`, dans cet ordre, vers `DASH_Conv_Leads` et `DASH_Conv_Sends` en Overwrite puis `DASH_Conversions` en Update) : à mettre dans l'automation quotidienne à la place de `02_conversions.sql` et à tester (durée, nombre de lignes comparé à la version unique).
+- [ ] **Requêtes quotidiennes** (01, 06, 08, 10, 15, 28, restées sur `SubscriberKey`) : regarder la durée du prochain passage ; si l'une approche les 30 minutes, la remettre sur `SubscriberID` (le backfill l'a montré plus rapide).
+- [ ] **Conversions quotidiennes en trois étapes** (`02a_conv_leads.sql`, `02b_conv_sends.sql`, `02c_conv_attribution.sql`, dans cet ordre, vers `DASH_Conv_Leads` et `DASH_Conv_Sends` en Overwrite puis `DASH_Conversions` en Update) : mettre dans l'automation quotidienne à la place de `02_conversions.sql` et tester (durée, nombre de lignes comparé à la version unique).
+- [ ] **Contrôles de cohérence de la revue SQL** (rapport `docs/revue_sql_2026-12-04.md`, section 5, à lancer un par un dans Query Studio) : **K2** (sémantique de `_Click.IsUnique` : risque de lignes multipliées dans les KPI), **K1**, **K5** (catégories acceptées par `O__[_]%`), **K13** (journeys écartées du produit), **K14** (signatures tardives, leads de 92 à 126 jours), **K16** (SMS de 154 à 160 caractères comptés pour 2 segments), **K21** (longueurs réelles des champs). Selon les résultats : correctifs proposés dans le rapport (A3, R1 à R5).
 
 **À faire**
-- [ ] **Journeys PROMO de l'été** : `PromoOffers_072026` (vérifier sa présence dans `DASH_Journey_KPI_Monthly` après le backfill de juillet et comparer son nombre d'envois à Intelligence Reports) ; `PromoLastChanceFR/NL_062026` (envoyés en juin : perte acceptée) ; chercher d'éventuels autres journeys PROMO absents.
-- [ ] **Audit de l'attribution des leads** (requêtes 19 à 22) : lancer, examiner `DASH_Audit_Months`, `DASH_Audit_Summary`, `DASH_Audit_Signed` et signaler les cas qui paraissent faux ; confirmer l'hypothèse `Contact_Salesforce_1.Email` = email du lead.
+- [ ] **Journeys PROMO de l'été** : `PromoOffers_072026` (présence dans `DASH_Journey_KPI_Monthly` après le backfill de juillet, comparaison du nombre d'envois avec Intelligence Reports) ; `PromoLastChanceFR/NL_062026` (envoyés en juin : perte acceptée) ; chercher d'éventuels autres journeys PROMO absents.
+- [ ] **Audit de l'attribution des leads** (requêtes 19 à 22) : lancer, examiner `DASH_Audit_Months`, `DASH_Audit_Summary`, `DASH_Audit_Signed`, signaler les cas qui paraissent faux ; confirmer l'hypothèse `Contact_Salesforce_1.Email` = email du lead.
 - [ ] **Requête 20** (leads créés par mois) : décider si elle doit appliquer les mêmes filtres que les conversions (adresse valide, domaines internes exclus) pour que l'audit compare des chiffres équivalents.
-- [ ] **Étude « emails cliqués »** (`sql/30_audit_click_origin.sql`, Query Studio 2) : nommer les liens des pages produits `PageProduit(Produit)` et vers le funnel `Funnel(Produit)` avec les **codes de groupe produit** (CAR, MOT, PET, RENTERS, OWNER, FAM, ASS, FUN...) ; lancer la requête sur une semaine de leads puis un mois ; me donner les comptes par `Change` et `ClickEvidence` (part des leads sans clic, nombre de leads qui changeraient d'origine).
+- [ ] **Étude « emails cliqués »** (`sql/30_audit_click_origin.sql`, Query Studio 2) : nommer les liens des pages produits `PageProduit(Produit)` et vers le funnel `Funnel(Produit)` avec les **codes de groupe produit** (CAR, MOT, PET, RENTERS, OWNER, FAM, ASS, FUN...) ; lancer la requête sur une semaine de leads puis un mois ; donner les comptes par `Change` et `ClickEvidence` (part des leads sans clic, nombre de leads qui changeraient d'origine).
 - [ ] **Au prochain semestre** : dans les backfills, remplacer seulement la date de début (`20261231 17:00:00`).
-- [ ] **Facultatif** : supprimer l'ancienne clé `token` (page admin, *Settings* > *Access keys*) si elle existe encore ; vérifier `reco_gap_pt` (écart relatif en %, défaut 10) s'il avait été personnalisé ; donner un nom convivial aux journeys équivalentes (onglet *Journey names*) ; `journey_map_de` / `journey_map_name` seulement si la DE ne s'appelle pas `DASH_Journey_Map`.
+- [ ] **Facultatif** : supprimer l'ancienne clé `token` (page admin, *Settings* > *Access keys*) si elle existe encore ; vérifier `reco_gap_pt` (écart relatif en %, défaut 10) s'il avait été personnalisé ; donner un nom convivial aux journeys équivalentes (onglet *Journey names*) ; décider de la police de la marque (`Belfius21`, sous licence) et des recommandations de design non appliquées (R9, R11 à R17, R19 à R30 du rapport design).
 
 ### Étape A : fichiers à recoller (les 3 CloudPages, nouveaux chemins `html/`)
 | Fichier | Contenu |
