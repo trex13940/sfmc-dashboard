@@ -135,11 +135,11 @@ Variable.SetValue("@cfgJson", Stringify(clientCfg).replace(/</g, "\\u003c").repl
   color-scheme:light dark;
   --red:#c30045; --red-dark:#8c193c; --pink-bg:#fff5f8; --pink-light:#f6d8e3; --pink-mid:#f6c4d6; --pink-soft:#ffc2d7;
   --ink:#101820; --grey-dark:#51626f; --grey-light:#e8ebed; --grey-track:#e9eaeb; --focus:#ad0cdf; --err:#f5002d; --ok:#4b9b30; --tx-red:#c30045; --err-text:#c40026; --ok-text:#2f7a1c; --ctl-brd:#7b8794; --map-neutral:#e9eaeb;
-  --bg:#f6f7f8; --card:#fff; --fg:#101820; --mute:#51626f; --line:#e8ebed; --acc:#c30045;
+  --bg:#f6f7f8; --sub-bg:#f6f7f8; --card:#fff; --fg:#101820; --mute:#51626f; --line:#e8ebed; --acc:#c30045;
   --shadow:0 0 18px rgba(0,0,0,.10); --shadow-tile:0 5px 5px rgba(0,0,0,.10);
   --font:'Belfius21',Helvetica,Arial,sans-serif;
 }
-@media (prefers-color-scheme:dark){:root{--bg:#0e141b;--card:#18212b;--fg:#eef0f2;--mute:#9aa8b4;--line:#2b3744;--pink-bg:#2a1a22;--shadow:0 0 18px rgba(0,0,0,.4);--acc:#ff5c8a;--tx-red:#ff7da3;--err-text:#ff6b85;--ok-text:#7fd36a;--ctl-brd:#7e8c99;--map-neutral:#2b3744}}
+@media (prefers-color-scheme:dark){:root{--bg:#0e141b;--sub-bg:#1f2a36;--card:#18212b;--fg:#eef0f2;--mute:#9aa8b4;--line:#2b3744;--pink-bg:#2a1a22;--shadow:0 0 18px rgba(0,0,0,.4);--acc:#ff5c8a;--tx-red:#ff7da3;--err-text:#ff6b85;--ok-text:#7fd36a;--ctl-brd:#7e8c99;--map-neutral:#2b3744}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--font)}
@@ -148,7 +148,7 @@ header{background:var(--red);color:#fff;padding:16px 24px 0}
 .adminlink:hover{background:rgba(255,255,255,.12)}
 .adminlink:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .adminlink[hidden]{display:none}
-header>*{max-width:1500px;margin-left:auto;margin-right:auto}
+header>*{max-width:1452px;margin-left:auto;margin-right:auto}
 h1{font-size:1.25rem;font-weight:700;margin:0 auto 2px}
 .sub{color:rgba(255,255,255,.85);font-size:.8rem}
 .tabrow{display:flex;align-items:flex-end;gap:6px;margin-top:14px;border-bottom:1px solid rgba(255,255,255,.3)}
@@ -193,8 +193,10 @@ button.btn:hover{border-color:var(--red-dark);background:var(--red-dark)}
 button.btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin-bottom:16px}
 .card{background:var(--card);border:2px solid transparent;border-radius:16px;padding:14px 16px;box-shadow:var(--shadow-tile);transition:transform .15s,border-color .15s}
-.card:hover{transform:scale(1.015);border-color:var(--red)}
-.cards .card{position:relative}.card[data-go]{cursor:pointer}.card .sp{position:absolute;right:12px;bottom:12px;opacity:.9}@media (max-width:480px){.card .sp{display:none}}.card .sp polyline{fill:none;stroke:var(--red);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.card .sp circle{fill:var(--red)}
+.card:hover{transform:none;border-color:transparent}
+.card[data-go]:hover{transform:scale(1.015);border-color:var(--red)}
+@media (prefers-reduced-motion:reduce){.card[data-go]:hover{transform:none}}
+.cards .card{position:relative}.card[data-go]{cursor:pointer}.card .sp{position:absolute;right:12px;bottom:12px;opacity:.9}@media (max-width:480px){.card .sp{display:none}}.card .sp polyline{fill:none;stroke:var(--acc);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.card .sp circle{fill:var(--acc)}
 .cards.tiered .card.sec .sp{display:none}
 .card b{display:block;font-size:1.5rem;line-height:1.1;font-weight:600;color:var(--fg);margin-bottom:4px}   /* neutral: red / green are kept for the deltas and alerts */
 .cards.tiered{grid-template-columns:repeat(60,1fr)}
@@ -202,7 +204,7 @@ button.btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .cards.tiered .card.pri span{font-size:.85rem}
 .cards.tiered .card.sec{padding:9px 14px;box-shadow:none;border:1px solid var(--line)}
 .cards.tiered .card.sec b{font-size:1.1rem;margin-bottom:2px}
-.cards.tiered .card.sec:hover{border-color:var(--red)}
+.cards.tiered .card.sec:hover{border-color:transparent}.cards.tiered .card.sec[data-go]:hover{border-color:var(--red)}
 @media (max-width:1000px){.cards.tiered{grid-template-columns:repeat(2,1fr)}.cards.tiered .card{grid-column:auto!important}}
 .card span{font-size:.75rem;color:var(--mute)}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:16px}
@@ -247,13 +249,13 @@ tr.tot td{font-weight:700;background:var(--pink-bg);color:var(--tx-red)}
 .tg:hover{background:var(--pink-mid)}
 .tg:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .tg[aria-expanded=true]{transform:rotate(90deg)}
-tr.child td{background:var(--pink-bg);font-size:.92em;color:var(--mute)}
+tr.child td{background:var(--sub-bg);font-size:.92em;color:var(--mute)}
 tr.child td.ind{padding-left:44px;color:var(--fg)}
-tr.child:hover td{background:var(--pink-light)}
-@media (prefers-color-scheme:dark){tr.child:hover td{background:#3a2430}}
+tr.child:hover td{background:var(--pink-bg)}
 .h2{font-size:1rem;font-weight:700;margin:22px 0 10px}
 .msg{padding:30px;text-align:center;color:var(--mute)}.err{color:#ffd6e1;font-weight:600}
 .note{font-size:.75rem;color:var(--mute);margin-top:10px;padding-left:22px;position:relative}
+details.note>summary{cursor:pointer;list-style:none;font-weight:600}details.note>summary::-webkit-details-marker{display:none}details.note>summary::after{content:" \25BE"}details.note[open]>summary::after{content:" \25B4"}details.note>p{margin:6px 0 0}details.note:has(>p:empty){display:none}
 .note::before{content:"i";position:absolute;left:0;top:1px;width:14px;height:14px;border-radius:50%;background:var(--red);color:#fff;font-size:.65rem;font-weight:700;text-align:center;line-height:14px}
 .warn{display:inline-block;background:var(--pink-bg);border:1px solid var(--pink-mid);color:var(--red-dark);border-radius:16px;padding:4px 12px;margin:0 0 12px;font-size:.78rem;max-width:100%}.warn[hidden]{display:none}.warn summary{cursor:pointer;list-style:none;font-weight:600}.warn summary::-webkit-details-marker{display:none}.warn p{margin:6px 0 2px;font-weight:400}
 @media (prefers-color-scheme:dark){.warn{color:var(--fg)}}
@@ -287,9 +289,9 @@ td.bad{color:var(--err-text);font-weight:700}
 .skip:focus{top:0}
 .wrap th:first-child,.wrap td:first-child{position:sticky;left:0;z-index:2;background:var(--card);box-shadow:1px 0 0 var(--line)}
 .wrap thead th:first-child{z-index:4}
-.wrap tr.tot td:first-child,.wrap tr.child td:first-child,.wrap tbody tr:hover td:first-child{background:var(--pink-bg)}
-.wrap tr.child:hover td:first-child{background:var(--pink-light)}
-@media (prefers-color-scheme:dark){.wrap tr.child:hover td:first-child{background:#3a2430}}
+.wrap tr.tot td:first-child,.wrap tbody tr:hover td:first-child{background:var(--pink-bg)}
+.wrap tr.child td:first-child{background:var(--sub-bg)}
+.wrap tr.child:hover td:first-child{background:var(--pink-bg)}
 .dl{display:block;font-size:.72rem;font-style:normal;font-weight:600;margin-top:3px;color:var(--mute)}
 .dl.good{color:var(--ok-text)}.dl.bad{color:var(--err-text)}
 .ctx{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.82rem;color:var(--mute);margin:-4px 4px 14px}
@@ -395,14 +397,14 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
     <div class="hlbtns"><button type="button" class="btn2" data-go='{"tab":"journeys"}'>All journeys</button></div>
     <h2 class="h2">Needs attention</h2>
     <div class="two" id="hlAttn"></div>
-    <div class="note" id="hlNote"></div>
+    <details class="note"><summary>How to read this page</summary><p id="hlNote"></p></details>
   </section>
 
   <section id="v-main">
     <div id="cards" class="cards"></div>
     <div id="charts" class="charts"><div class="card"><canvas id="c1"></canvas></div><div class="card"><canvas id="c2"></canvas></div><div class="card"><canvas id="c2b"></canvas></div></div>
     <div class="wrap"><table id="tbl"></table></div>
-    <div class="note" id="note"></div>
+    <details class="note"><summary>How to read this page</summary><p id="note"></p></details>
   </section>
 
   <section id="v-ana" hidden>
@@ -422,7 +424,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
     <div class="wrap"><table id="tEmail"></table></div>
     <div class="h2">Links</div>
     <div class="wrap"><table id="tLinks"></table></div>
-    <div class="note" id="aNote"></div>
+    <details class="note"><summary>How to read this page</summary><p id="aNote"></p></details>
       </div>
   </section>
 
@@ -432,7 +434,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
       <div class="h2" id="compTitle">Deliverability: your figures against the providers' references</div>
       <div class="wrap"><table id="tComp"></table></div>
       <details class="recomore" open><summary>What Google, Yahoo and Microsoft require</summary><div class="note" id="compText"></div></details>
-      <div class="note" id="iNote"></div>
+      <details class="note"><summary>How to read this page</summary><p id="iNote"></p></details>
     </div>
     <div id="ins-aud" hidden>
       <div id="audMsg" class="warn" role="status" hidden></div>
@@ -443,7 +445,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
       <div id="segBlock" hidden><div class="h2">With vs. without an active or future contract</div>
       <div class="charts" id="segCharts"><div class="card"><canvas id="c6"></canvas></div></div>
       <div class="wrap"><table id="tSeg"></table></div></div>
-      <div class="note" id="audNote"></div>
+      <details class="note"><summary>How to read this page</summary><p id="audNote"></p></details>
     </div>
     <div id="ins-lists" hidden>
       <div id="plMsg" class="warn" role="status" hidden></div>
@@ -451,7 +453,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
       <div class="charts"><div class="card"><canvas id="c8"></canvas></div><div class="card"><canvas id="c9"></canvas></div></div>
       <div class="h2">Publication lists</div>
       <div class="wrap"><table id="tPl"></table></div>
-      <div class="note" id="plNote"></div>
+      <details class="note"><summary>How to read this page</summary><p id="plNote"></p></details>
     </div>
     <div id="ins-sender" hidden>
       <div id="srMsg" class="warn" role="status" hidden></div>
@@ -463,7 +465,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
       <div class="h2">Score breakdown</div>
       <p class="note" id="srWhy" style="margin-top:0"></p>
       <div class="wrap"><table id="tSrS"></table></div>
-      <div class="note" id="srNote"></div>
+      <details class="note"><summary>How to read this page</summary><p id="srNote"></p></details>
     </div>
     <div id="ins-geo" hidden>
       <div id="geoMsg" class="warn" role="status" hidden></div>
@@ -474,7 +476,7 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
       </div>
       <div class="h2" id="geoTblTitle" style="margin-top:0"></div><div class="wrap"><table id="tGeo"></table></div>
       <div id="mapTip" class="tip" hidden></div>
-      <div class="note" id="geoNote"></div>
+      <details class="note"><summary>How to read this page</summary><p id="geoNote"></p></details>
     </div>
   </section>
 
@@ -490,13 +492,13 @@ a.jl:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radi
   <section id="v-alerts" hidden>
     <div id="alCards" class="cards"></div>
     <div class="wrap"><table id="tAlerts"></table></div>
-    <div class="note" id="alNote"></div>
+    <details class="note"><summary>How to read this page</summary><p id="alNote"></p></details>
   </section>
 
   <section id="v-sms" hidden>
     <div id="smsCards" class="cards"></div>
     <div class="wrap"><table id="tSms"></table></div>
-    <div class="note" id="smsNote"></div>
+    <details class="note"><summary>How to read this page</summary><p id="smsNote"></p></details>
   </section>
 </main>
 
@@ -528,7 +530,7 @@ const ALERT_MIN_DAYS = CFG.alertMinDays ?? 3;    /* do not alert before this man
 /*GEO_START*/const GEO = {"viewBox":[0,0,1003,840],"provinces":[{"id":"ANT","nl":"Antwerpen","fr":"Anvers","en":"Antwerp","d":"vy,18,o,8,6,8,2,c,5,o,4,e,l,b,5,2,3,a,c,4,y,2,u,a,a,1,e,b,k,t,8,l,8,1,g,c,a,k,7,q,1,g,4,8,i,k,a,u,8,4,u,0,8,a,0,u,e,0,7,6,3,u,k,k,2,w,d,a,f,3,9,g,p,2,j,q,15,8,0,a,d,m,7,9,7,2,j,8,d,c,5,3,p,c,7,5,7,h,f,c,b,1,j,m,6,b,d,7,z,a,7,g,l,9,9,a,h,d,7,e,b,b,t,8,3,b,7,1,4,b,f,a,1,1,2,5,n,9,t,2,3,5,9,8,b,7,4,7,5,p,0,d,g,d,1e,7,6,b,2,n,3,9,b,h,6,1,b,x,4,7,a,7,8,d,l,b,1,v,b,f,e,0,u,e,m,2,a,5,4,d,j,r,6,j,5,5,q,f,16,b,6,2,4,6,5,w,a,6,1a,2,c,5,12,1b,i,7"},{"id":"BRU","nl":"Brussel","fr":"Bruxelles","en":"Brussels","d":"ry,gs,1f,o,p,b,d,r,7,6,j,b,6,b,e,1,2,d,3,7,8,j,k,7,m,4,c,d,i,k,1,8,7,8,m,e,8,o,b,2,3,8,i,c"},{"id":"HAI","nl":"Henegouwen","fr":"Hainaut","en":"Hainaut","d":"5g,iy,9,1,b,13,g,9,8,6,e,1,2,7,k,7,9,f,u,b,8,6,4,u,11,g,v,14|c6,nk,v,d,d,f,3,x,h,1v,8,d,5,h,3,7,h,7,d,r,u,d,k,c,m,3,a,g,0,c,k,a,q,t,m,f,i,6,m,5,2,q,y,0,e,a,k,13,g,7,4,c,m,9,a,o,k,1,6,8,s,7,6,e,3,e,4,8,6,a,c,4,u,2,a,9,a,4,c,5,4,6,6,d,k,4,7,4,1,a,0,u,6,e,k,2,g,l,6,3,a,e,3,g,s,8,3,g,i,4,c,k,g,1,1,k,c,d,u,3,4,6,o,0,2,4,1,k,i,7,1,6,8,4,u,b,7,12,i,3,3,8,6,8,5,i,7,2,6,6,5,4,m,e,7,g,7,4,c,c,d,k,4,u,x,6,9,b,d,0,9,k,r,3,3,e,9,0,5,c,f,0,l,g,a,c,i,a,e,9,i,8,7,o,6,c,j,e,k,y,5,e,0,w,2,e,8,2,4,16,g,u,9,m,23,l,11,6,z,h,4,0,1,n,3,0,6,f,10,r,d,1h,5,1,f,6,5,3,0,d,g,1h,m,n,2,7,9,9,b,5,5,2,0,a,3,4,7,3,d,t,1b,13,1j,g,r,f,15,1,b,8,h,w,h,h,7,2r,j,p,l,7,v,0,5,3,4,f,9,5,7,0,f,e,x,a"},{"id":"LIE","nl":"Luik","fr":"Liège","en":"Liège","d":"1dw,v6,7,1,2,p,1,9,6,7,9,1,1,7,2,23,f,7,1,5,1n,d,5,e,a,8,b,s,i,2,1,8,x,6,1,8,3,7,7,3,t,6,e,t,d,3,7,d,1,7,a,j,p,0,2,9,f,2,r,p,h,8,7,1,1,1,0,7,7,1,3,d,j,c,l,f,7,0,1,6,a,i,h,g,j,7,r,k,7,9,0,f,n,5,5,9,8,f,9,l,b,9,f,6,5,9,2,5,9,0,1,b,6,5,j,4,5,h,r,1,8,7,b,11,p,n,2,h,a,h,0,n,8,5,b,h,c,5,2,f,c,8,0,e,8,a,1i,c,8,7,5,b,u,2,4,5,4,8,g,9,g,a,2,9,a,7,o,7,6,2,6,g,q,4,4,d,a,a,8,1,e,b,1,b,18,d,q,n,m,a,5,s,e,6,8,5,8,a,e,1,k,s,k,3,g,6,c,h,9,b,1g,0,0,6,8,4,2,o,y,3,16,1k,7,4,6,c,a,6,10,0,0,6,7,g,r,k,9,g,a,a,3,a,a,2,3,6,c,g,q,5,14,c,5,c,4,e,a,c,7,1g,i,u,2,c,5,6,v,1,7,4,7,e,2,g,9,8,v,c,f,g,5,6,6,8,4,i,7,a,d,4,3,g,6,8,5,c,5,3,3,l,5,5,n,a"},{"id":"LIM","nl":"Limburg","fr":"Limbourg","en":"Limburg","d":"16y,7c,c,a,s,8,i,e,10,3,q,q,o,3,6,e,5,8,1,a,c,c,l,4,4,c,5,g,3,6,5,5,3,4,3,i,6,a,r,1e,m,0,l,12,d,8,z,14,0,i,i,i,p,o,17,e,2,c,d,c,7,2,9,9,3,e,b,2,d,5,5,f,5,1,n,8,9,8,1,a,f,9,f,a,3,7,3,6,t,1,6,c,7,8,x,9,a,j,9,5,8,f,3,f,m,n,9,3,2,p,a,n,c,2,4,n,7,5,h,0,0,5,j,a,9,9,7,4,9,j,k,h,2,h,k,9,1,h,4,1,2,6,e,3,d,h,b,5,d,2,0,k,7,6,9,5,b,4,7,f,b,4,e,l,0,9,16,7,k,p,q,1,a,f,g,4,e,9,1,v,j,j,4,t,8,5,e,3,1q,4,14,n,c,0,m,k,4,y|19w,ha,k,g,18,0,g,e,f,k,b,7,j,4,j,r,d,2,7,9,a,9"},{"id":"LUX","nl":"Luxemburg","fr":"Luxembourg","en":"Luxembourg","d":"120,15i,b,3,h,d,p,11,t,b,r,n,4,h,6,1,3,f,2,7,12,p,7,9,c,b,q,9,b,b,2,h,d,7,3,9,r,2,5,p,b,b,8,0,4,b,6,4,4,1,g,f,6,d,3,5,8,t,2,m,a,4,1c,1,o,d,e,2,4,7,d,b,e,5,6,d,h,j,0,7,5,1,6,5,j,b,a,5,e,0,1,9,c,5,6,1,4,8,10,n,e,d,2,b,5,d,b,2,5,8,3,3,s,j,7,9,c,d,5,9,i,f,9,h,2,5,8,0,m,g,k,b,4,e,8,2,0,8,2,2,8,2,i,7,s,q,g,1,1,a,q,0,9,k,2,8,8,e,e,4,d,u,u,5,8,4,4,8,2,7,y,5,2,7,h,1,c,r,9,7,6,d,1o,e,2,6,g,8,1,24,2,8,a,2,5,8,2,a,1,q,3,1,7,h,h,8,9,u,z,o,3,o,d,g,0,o,f,c,1,c,6,8,5,a,h,e,p,1g,m,k,b,1,3,c,6,4,5,4,1,8,2,k,6,8,k,e,c,o,2,g,o,6,2,c,5,k,0,6,i,8,4,c,t,1c,a,4,5,e,9,c,d,6,l,9,h,g,x,b,b,8,7,i,r,7,z,m,9,3,3,5,2,n,1,5,n,19,9,7,n,9,7,a,b,0,1,b,0,9,8,5,3,b,j,n,x,8"},{"id":"NAM","nl":"Namen","fr":"Namur","en":"Namur","d":"xc,v6,l,0,1,b,d,8,1h,1i,3,g,4,e,3,o,7,m,r,8,1x,10,j,2,a,l,f,t,3,15,7,1,1,d,0,v,6,d,j,x,k,d,5,b,8,n,h,7,d,a,h,9,9,b,m,f,g,0,6,b,a,0,4,d,s,4,a,j,e,0,a,c,y,5,3,t,e,j,b,b,8,3,8,f,l,d,6,3,5,5,8,1,6,h,5,7,4,7,h,4,8,11,1,d,i,7,i,6,c,1,5,p,6,7,k,a,2,9,c,3,4,g,k,7,6,a,1,9,2,1,1i,d,2,5,c,2,c,f,g,4,1,i,q,o,c,12,7,8,s,2,6,i,k,3,5,6,2,c,a,0,1,6,6,a,g,5,c,a,a,m,7,g,6,a,o,6,0,g,8,a,s,j,k,8,6,a,b,e,8,a,r,k,4,4,6,7,c,1,6,e,1,c,d,e,z,o,3,7,5,2,b,6,2,a,d,0,9,6,k,c,5,6,6,2,0,8,i,k,5,e,d,6,e,c,3,8,d,1,n,e,1b,2,9,3,1,l,7,u,4,6,5,e,f,g,3,2,5,3,3,c,7,0,c,c,6,q,s,1,4,a,e,8,1,i,c,c,p,a,b,c,8,a,11,q,1,8,4,g,5,2,3,i,17,a,b,1,5,5,0,t,5,f,c,v,0,f,7,f,n,9,5,9,m,1p,0,n,a,j,8,4,4,17,3,5"},{"id":"OVL","nl":"Oost-Vlaanderen","fr":"Flandre-Orientale","en":"East Flanders","d":"co,6s,s,8,o,3,2,r,6,3,1c,7,2c,s,2,s,e,c,1o,1,2q,1f,q,j,k,p,6,t,a,8,8,o,q,u,1,a,7,g,c,y,5,2,c,i,4,g,1,i,5,c,1d,8,h,i,8,10,3,8,c,8,a,7,4,6,b,12,b,6,f,5,7,g,8,m,0,a,b,8,n,9,4,g,b,a,6,6,0,8,n,10,e,2,4,c,7,m,n,g,5,5,9,a,b,9,5,4,7,e,c,e,1,4,f,4,b,3,5,d,r,8,5,7,j,2,9,n,l,a,3,b,f,8,j,14,d,9,x,0,1,p,l,6,h,5,w,n,2,5,b,f,6,7,v,r,c,b,3,d,7,3,b,8,3,b,8,5,3,9,g,1,7,7,a,2,n,d,e,5,7,b,e,j,f,p,c,7,1l,13,m,d,i,x,b,l,d,3,c,7,7,l,g,b"},{"id":"VBR","nl":"Vlaams-Brabant","fr":"Brabant flamand","en":"Flemish Brabant","d":"mk,iq,d,3,5,e,3,5,b,6,9,3,9,a,t,1,b,3,9,h,4,d,c,4,g,3,2,3,b,d,8,d,6,3,c,a,a,9,6,6,o,f,8,l,3,b,d,1,o,z,0,7,5,5,c,9,3,f,o,a,c,7,0,9,7,l,8,f,g,6,c,5,c,11,u,1,o,a,1,6,2,2,g,9,3,c,8,2,4,c,u,7,c,c,8,d,i,e,a,9,m,a,8,f,10,9,e,8,5,c,k,l,c,2,g,b,8,i,8,6,q,b,6,4,e,b,s,9,8,a,c,3,8,g,c,3,a,6,8,5,0,j,e,1,c,6,e,i,d,4,1,5,3,2,2,i,j,a,1,i,j,i,a,k,8,3,a,a,k,9,0,6,i,0,8,6,3,o,b,1,9,o,1,q,a,4,l,o,4,g,7,g,a,6,9,k,j,1,7,9,0,d,v,l,n,i,7,2,7,5,2,d,11,4,2,7,b,1,9,h,l,5,d,4,3,a,1,5,7,6,r,7,1,k,a,e,9,a,f,2,3,h,b,e,l,4,0,a,f,7,3,3,2,9,5,1,t,i,n,4,3,c,9,0,7,d,3,4,4,8,9,0,1,e,9,6,d,3,9,6,f,d,d,2,f,h,5,2,3,8,b,0,3,8"},{"id":"WBR","nl":"Waals-Brabant","fr":"Brabant wallon","en":"Walloon Brabant","d":"mk,iq,4,7,c,0,4,7,6,1,g,i,e,1,g,e,a,5,e,4,a,5,2,d,a,0,3,7,4,3,8,e,a,0,4,b,o,3,u,h,6,2,1,a,4,4,g,8,0,9,m,3,c,d,4,i,g,1,a,9,9,d,2,j,s,8,8,5,2,6,4,9,e,3,m,6,a,i,c,2,1,8,12,3,1,e,8,6,8,1,o,h,k,e,1,g,b,6,c,i,7,6,0,o,9,i,f,3,b,g,b,1,1,6,1h,e,1,2,2,a,5,9,j,8,3,f,b,4,1,a,j,9,5,8,6,q,b,2,p,5,9,8,2,e,t,c,7,3,2,5,h,8,2,j,1,3,n,0,3,5,t,4,b,e,2,j,f,2,b,j,h,3,4,f,r,7,4,f,9,d,5,4,f,m,j,1,5,d,0,t,2,9,8,3,5,0"},{"id":"WVL","nl":"West-Vlaanderen","fr":"Flandre-Occidentale","en":"West Flanders","d":"2q,gg,z,5,7,d,9,7,6,h,9,z,g,l,0,f,r,v,9,1f,5,h,s,d,1y,1f,2y,1p,2u,1t,36,z,4,u,1,14,6,k,i,g,h,a,8,m,b,8,e,4,c,m,h,y,l,e,1m,14,b,8,g,q,d,k,8,c,d,6,o,e,9,1,8,8,f,2,4,a,7,6,4,c,c,7,8,4,4,e,b,c,w,s,5,8,c,g,1,6,1h,14,p,u,j,9,0,b,9,f,l,4,j,b,t,e,f,n,d,3,13,e,3,t,7,5,t,c,a,g,j,8,1,8,d,2,7,5,f,a,c,14,13,h,9,7,b,p,j,j,5,f"}],"postal":{"1000":"BRU","1020":"BRU","1030":"BRU","1040":"BRU","1050":"BRU","1060":"BRU","1070":"BRU","1080":"BRU","1081":"BRU","1082":"BRU","1083":"BRU","1090":"BRU","1120":"BRU","1130":"BRU","1140":"BRU","1150":"BRU","1160":"BRU","1170":"BRU","1180":"BRU","1190":"BRU","1200":"BRU","1210":"BRU","2000":"ANT","2018":"ANT","2020":"ANT","2030":"ANT","2040":"ANT","2050":"ANT","2060":"ANT","2100":"ANT","2110":"ANT","2140":"ANT","2150":"ANT","2160":"ANT","2170":"ANT","2180":"ANT","2200":"ANT","2220":"ANT","2221":"ANT","2222":"ANT","2223":"ANT","2230":"ANT","2235":"ANT","2240":"ANT","2242":"ANT","2243":"ANT","2250":"ANT","2260":"ANT","2270":"ANT","2275":"ANT","2280":"ANT","2288":"ANT","2290":"ANT","2300":"ANT","2310":"ANT","2320":"ANT","2321":"ANT","2322":"ANT","2323":"ANT","2328":"ANT","2330":"ANT","2340":"ANT","2350":"ANT","2360":"ANT","2370":"ANT","2380":"ANT","2381":"ANT","2382":"ANT","2387":"ANT","2390":"ANT","2400":"ANT","2430":"ANT","2431":"ANT","2440":"ANT","2450":"ANT","2460":"ANT","2470":"ANT","2480":"ANT","2490":"ANT","2491":"ANT","2500":"ANT","2520":"ANT","2530":"ANT","2531":"ANT","2540":"ANT","2547":"ANT","2550":"ANT","2560":"ANT","2570":"ANT","2580":"ANT","2590":"ANT","2600":"ANT","2610":"ANT","2620":"ANT","2627":"ANT","2630":"ANT","2640":"ANT","2650":"ANT","2660":"ANT","2800":"ANT","2801":"ANT","2811":"ANT","2812":"ANT","2820":"ANT","2830":"ANT","2840":"ANT","2845":"ANT","2850":"ANT","2860":"ANT","2861":"ANT","2870":"ANT","2880":"ANT","2890":"ANT","2900":"ANT","2910":"ANT","2920":"ANT","2930":"ANT","2940":"ANT","2950":"ANT","2960":"ANT","2970":"ANT","2980":"ANT","2990":"ANT","1500":"VBR","1501":"VBR","1502":"VBR","1540":"VBR","1541":"VBR","1547":"VBR","1560":"VBR","1570":"VBR","1600":"VBR","1601":"VBR","1602":"VBR","1620":"VBR","1630":"VBR","1640":"VBR","1650":"VBR","1651":"VBR","1652":"VBR","1653":"VBR","1654":"VBR","1670":"VBR","1671":"VBR","1673":"VBR","1674":"VBR","1700":"VBR","1701":"VBR","1702":"VBR","1703":"VBR","1730":"VBR","1731":"VBR","1740":"VBR","1741":"VBR","1742":"VBR","1745":"VBR","1750":"VBR","1755":"VBR","1760":"VBR","1761":"VBR","1770":"VBR","1780":"VBR","1785":"VBR","1790":"VBR","1800":"VBR","1820":"VBR","1830":"VBR","1831":"VBR","1840":"VBR","1850":"VBR","1851":"VBR","1852":"VBR","1853":"VBR","1860":"VBR","1861":"VBR","1880":"VBR","1910":"VBR","1930":"VBR","1932":"VBR","1933":"VBR","1950":"VBR","1970":"VBR","1980":"VBR","1981":"VBR","1982":"VBR","3000":"VBR","3001":"VBR","3010":"VBR","3012":"VBR","3018":"VBR","3020":"VBR","3040":"VBR","3050":"VBR","3051":"VBR","3052":"VBR","3053":"VBR","3054":"VBR","3060":"VBR","3061":"VBR","3070":"VBR","3071":"VBR","3078":"VBR","3080":"VBR","3090":"VBR","3110":"VBR","3111":"VBR","3118":"VBR","3120":"VBR","3128":"VBR","3130":"VBR","3140":"VBR","3150":"VBR","3190":"VBR","3191":"VBR","3200":"VBR","3201":"VBR","3202":"VBR","3210":"VBR","3211":"VBR","3212":"VBR","3220":"VBR","3221":"VBR","3270":"VBR","3271":"VBR","3272":"VBR","3290":"VBR","3293":"VBR","3294":"VBR","3300":"VBR","3320":"VBR","3321":"VBR","3350":"VBR","3360":"VBR","3370":"VBR","3380":"VBR","3381":"VBR","3384":"VBR","3390":"VBR","3391":"VBR","3400":"VBR","3401":"VBR","3404":"VBR","3440":"VBR","3450":"VBR","3454":"VBR","3460":"VBR","3461":"VBR","3470":"VBR","3471":"VBR","3472":"VBR","3473":"VBR","3500":"LIM","3501":"LIM","3510":"LIM","3511":"LIM","3512":"LIM","3520":"LIM","3530":"LIM","3540":"LIM","3545":"LIM","3550":"LIM","3560":"LIM","3570":"LIM","3580":"LIM","3581":"LIM","3582":"LIM","3583":"LIM","3590":"LIM","3600":"LIM","3620":"LIM","3621":"LIM","3630":"LIM","3631":"LIM","3640":"LIM","3650":"LIM","3660":"LIM","3665":"LIM","3668":"LIM","3670":"LIM","3680":"LIM","3690":"LIM","3700":"LIM","3717":"LIM","3720":"LIM","3721":"LIM","3722":"LIM","3723":"LIM","3724":"LIM","3730":"LIM","3732":"LIM","3740":"LIM","3742":"LIM","3746":"LIM","3770":"LIM","3790":"LIM","3791":"LIM","3792":"LIM","3793":"LIM","3798":"LIM","3800":"LIM","3803":"LIM","3806":"LIM","3830":"LIM","3831":"LIM","3832":"LIM","3840":"LIM","3850":"LIM","3870":"LIM","3890":"LIM","3891":"LIM","3900":"LIM","3910":"LIM","3920":"LIM","3930":"LIM","3940":"LIM","3941":"LIM","3945":"LIM","3950":"LIM","3960":"LIM","3970":"LIM","3971":"LIM","3980":"LIM","3990":"LIM","2070":"OVL","9000":"OVL","9030":"OVL","9031":"OVL","9032":"OVL","9040":"OVL","9041":"OVL","9042":"OVL","9050":"OVL","9051":"OVL","9052":"OVL","9060":"OVL","9070":"OVL","9080":"OVL","9090":"OVL","9100":"OVL","9111":"OVL","9112":"OVL","9120":"OVL","9130":"OVL","9140":"OVL","9150":"OVL","9160":"OVL","9170":"OVL","9180":"OVL","9185":"OVL","9190":"OVL","9200":"OVL","9220":"OVL","9230":"OVL","9240":"OVL","9250":"OVL","9255":"OVL","9260":"OVL","9270":"OVL","9280":"OVL","9290":"OVL","9300":"OVL","9308":"OVL","9310":"OVL","9320":"OVL","9340":"OVL","9400":"OVL","9401":"OVL","9402":"OVL","9403":"OVL","9404":"OVL","9406":"OVL","9420":"OVL","9450":"OVL","9451":"OVL","9470":"OVL","9472":"OVL","9473":"OVL","9500":"OVL","9506":"OVL","9520":"OVL","9521":"OVL","9550":"OVL","9551":"OVL","9552":"OVL","9570":"OVL","9571":"OVL","9572":"OVL","9600":"OVL","9620":"OVL","9630":"OVL","9636":"OVL","9660":"OVL","9661":"OVL","9667":"OVL","9680":"OVL","9681":"OVL","9688":"OVL","9690":"OVL","9700":"OVL","9750":"OVL","9770":"OVL","9771":"OVL","9772":"OVL","9790":"OVL","9800":"OVL","9810":"OVL","9820":"OVL","9830":"OVL","9831":"OVL","9840":"OVL","9850":"OVL","9860":"OVL","9870":"OVL","9880":"OVL","9881":"OVL","9890":"OVL","9900":"OVL","9910":"OVL","9920":"OVL","9921":"OVL","9930":"OVL","9931":"OVL","9932":"OVL","9940":"OVL","9950":"OVL","9960":"OVL","9961":"OVL","9968":"OVL","9970":"OVL","9971":"OVL","9980":"OVL","9981":"OVL","9982":"OVL","9988":"OVL","9990":"OVL","9991":"OVL","9992":"OVL","8000":"WVL","8020":"WVL","8200":"WVL","8210":"WVL","8211":"WVL","8300":"WVL","8301":"WVL","8310":"WVL","8340":"WVL","8370":"WVL","8377":"WVL","8380":"WVL","8400":"WVL","8420":"WVL","8421":"WVL","8430":"WVL","8431":"WVL","8432":"WVL","8433":"WVL","8434":"WVL","8450":"WVL","8460":"WVL","8470":"WVL","8480":"WVL","8490":"WVL","8500":"WVL","8501":"WVL","8510":"WVL","8511":"WVL","8520":"WVL","8530":"WVL","8531":"WVL","8540":"WVL","8550":"WVL","8551":"WVL","8552":"WVL","8553":"WVL","8554":"WVL","8560":"WVL","8570":"WVL","8572":"WVL","8573":"WVL","8580":"WVL","8581":"WVL","8582":"WVL","8583":"WVL","8587":"WVL","8600":"WVL","8610":"WVL","8620":"WVL","8630":"WVL","8640":"WVL","8647":"WVL","8650":"WVL","8660":"WVL","8670":"WVL","8680":"WVL","8690":"WVL","8691":"WVL","8700":"WVL","8710":"WVL","8720":"WVL","8730":"WVL","8740":"WVL","8750":"WVL","8755":"WVL","8760":"WVL","8770":"WVL","8780":"WVL","8790":"WVL","8791":"WVL","8792":"WVL","8793":"WVL","8800":"WVL","8810":"WVL","8820":"WVL","8830":"WVL","8840":"WVL","8850":"WVL","8851":"WVL","8860":"WVL","8870":"WVL","8880":"WVL","8890":"WVL","8900":"WVL","8902":"WVL","8904":"WVL","8906":"WVL","8908":"WVL","8920":"WVL","8930":"WVL","8940":"WVL","8950":"WVL","8951":"WVL","8952":"WVL","8953":"WVL","8954":"WVL","8956":"WVL","8957":"WVL","8958":"WVL","8970":"WVL","8972":"WVL","8978":"WVL","8980":"WVL","1300":"WBR","1301":"WBR","1310":"WBR","1315":"WBR","1320":"WBR","1325":"WBR","1330":"WBR","1331":"WBR","1332":"WBR","1340":"WBR","1341":"WBR","1342":"WBR","1348":"WBR","1350":"WBR","1357":"WBR","1360":"WBR","1367":"WBR","1370":"WBR","1380":"WBR","1390":"WBR","1400":"WBR","1401":"WBR","1402":"WBR","1404":"WBR","1410":"WBR","1420":"WBR","1421":"WBR","1428":"WBR","1430":"WBR","1435":"WBR","1440":"WBR","1450":"WBR","1457":"WBR","1460":"WBR","1461":"WBR","1470":"WBR","1471":"WBR","1472":"WBR","1473":"WBR","1474":"WBR","1476":"WBR","1480":"WBR","1490":"WBR","1495":"WBR","6000":"HAI","6001":"HAI","6010":"HAI","6020":"HAI","6030":"HAI","6031":"HAI","6032":"HAI","6040":"HAI","6041":"HAI","6042":"HAI","6043":"HAI","6044":"HAI","6060":"HAI","6061":"HAI","6110":"HAI","6111":"HAI","6120":"HAI","6140":"HAI","6141":"HAI","6142":"HAI","6150":"HAI","6180":"HAI","6181":"HAI","6182":"HAI","6183":"HAI","6200":"HAI","6210":"HAI","6211":"HAI","6220":"HAI","6221":"HAI","6222":"HAI","6223":"HAI","6224":"HAI","6230":"HAI","6238":"HAI","6240":"HAI","6250":"HAI","6280":"HAI","6440":"HAI","6441":"HAI","6460":"HAI","6461":"HAI","6462":"HAI","6463":"HAI","6464":"HAI","6470":"HAI","6500":"HAI","6511":"HAI","6530":"HAI","6531":"HAI","6532":"HAI","6533":"HAI","6534":"HAI","6536":"HAI","6540":"HAI","6542":"HAI","6543":"HAI","6560":"HAI","6567":"HAI","6590":"HAI","6591":"HAI","6592":"HAI","6593":"HAI","6594":"HAI","6596":"HAI","7000":"HAI","7011":"HAI","7012":"HAI","7020":"HAI","7021":"HAI","7022":"HAI","7024":"HAI","7030":"HAI","7031":"HAI","7032":"HAI","7033":"HAI","7034":"HAI","7040":"HAI","7041":"HAI","7050":"HAI","7060":"HAI","7061":"HAI","7062":"HAI","7063":"HAI","7070":"HAI","7080":"HAI","7090":"HAI","7100":"HAI","7110":"HAI","7120":"HAI","7130":"HAI","7131":"HAI","7133":"HAI","7134":"HAI","7140":"HAI","7141":"HAI","7160":"HAI","7170":"HAI","7180":"HAI","7181":"HAI","7190":"HAI","7191":"HAI","7300":"HAI","7301":"HAI","7320":"HAI","7321":"HAI","7322":"HAI","7330":"HAI","7331":"HAI","7332":"HAI","7333":"HAI","7334":"HAI","7340":"HAI","7350":"HAI","7370":"HAI","7380":"HAI","7382":"HAI","7387":"HAI","7390":"HAI","7500":"HAI","7501":"HAI","7502":"HAI","7503":"HAI","7504":"HAI","7506":"HAI","7520":"HAI","7521":"HAI","7522":"HAI","7530":"HAI","7531":"HAI","7532":"HAI","7533":"HAI","7534":"HAI","7536":"HAI","7538":"HAI","7540":"HAI","7542":"HAI","7543":"HAI","7548":"HAI","7600":"HAI","7601":"HAI","7602":"HAI","7603":"HAI","7604":"HAI","7608":"HAI","7610":"HAI","7611":"HAI","7618":"HAI","7620":"HAI","7621":"HAI","7622":"HAI","7623":"HAI","7624":"HAI","7640":"HAI","7641":"HAI","7642":"HAI","7643":"HAI","7700":"HAI","7711":"HAI","7712":"HAI","7730":"HAI","7740":"HAI","7742":"HAI","7743":"HAI","7750":"HAI","7760":"HAI","7780":"HAI","7781":"HAI","7782":"HAI","7783":"HAI","7784":"HAI","7800":"HAI","7801":"HAI","7802":"HAI","7803":"HAI","7804":"HAI","7810":"HAI","7811":"HAI","7812":"HAI","7822":"HAI","7823":"HAI","7830":"HAI","7850":"HAI","7860":"HAI","7861":"HAI","7862":"HAI","7863":"HAI","7864":"HAI","7866":"HAI","7870":"HAI","7880":"HAI","7890":"HAI","7900":"HAI","7901":"HAI","7903":"HAI","7904":"HAI","7906":"HAI","7910":"HAI","7911":"HAI","7912":"HAI","7940":"HAI","7941":"HAI","7942":"HAI","7943":"HAI","7950":"HAI","7951":"HAI","7970":"HAI","7971":"HAI","7972":"HAI","7973":"HAI","4000":"LIE","4020":"LIE","4030":"LIE","4031":"LIE","4032":"LIE","4040":"LIE","4041":"LIE","4042":"LIE","4050":"LIE","4051":"LIE","4052":"LIE","4053":"LIE","4100":"LIE","4101":"LIE","4102":"LIE","4120":"LIE","4121":"LIE","4122":"LIE","4130":"LIE","4140":"LIE","4141":"LIE","4160":"LIE","4161":"LIE","4162":"LIE","4163":"LIE","4170":"LIE","4171":"LIE","4180":"LIE","4181":"LIE","4190":"LIE","4210":"LIE","4217":"LIE","4218":"LIE","4219":"LIE","4250":"LIE","4252":"LIE","4253":"LIE","4254":"LIE","4257":"LIE","4260":"LIE","4261":"LIE","4263":"LIE","4280":"LIE","4287":"LIE","4300":"LIE","4317":"LIE","4340":"LIE","4342":"LIE","4347":"LIE","4350":"LIE","4351":"LIE","4357":"LIE","4360":"LIE","4367":"LIE","4400":"LIE","4420":"LIE","4430":"LIE","4431":"LIE","4432":"LIE","4450":"LIE","4451":"LIE","4452":"LIE","4453":"LIE","4458":"LIE","4460":"LIE","4470":"LIE","4480":"LIE","4500":"LIE","4520":"LIE","4530":"LIE","4537":"LIE","4540":"LIE","4550":"LIE","4557":"LIE","4560":"LIE","4570":"LIE","4577":"LIE","4590":"LIE","4600":"LIE","4601":"LIE","4602":"LIE","4606":"LIE","4607":"LIE","4608":"LIE","4610":"LIE","4620":"LIE","4621":"LIE","4623":"LIE","4624":"LIE","4630":"LIE","4631":"LIE","4632":"LIE","4633":"LIE","4650":"LIE","4651":"LIE","4652":"LIE","4653":"LIE","4654":"LIE","4670":"LIE","4671":"LIE","4672":"LIE","4680":"LIE","4681":"LIE","4682":"LIE","4683":"LIE","4684":"LIE","4690":"LIE","4700":"LIE","4701":"LIE","4710":"LIE","4711":"LIE","4720":"LIE","4721":"LIE","4728":"LIE","4730":"LIE","4731":"LIE","4750":"LIE","4760":"LIE","4761":"LIE","4770":"LIE","4771":"LIE","4780":"LIE","4782":"LIE","4783":"LIE","4784":"LIE","4790":"LIE","4791":"LIE","4800":"LIE","4801":"LIE","4802":"LIE","4820":"LIE","4821":"LIE","4830":"LIE","4831":"LIE","4834":"LIE","4837":"LIE","4840":"LIE","4841":"LIE","4845":"LIE","4850":"LIE","4851":"LIE","4852":"LIE","4860":"LIE","4861":"LIE","4870":"LIE","4877":"LIE","4880":"LIE","4890":"LIE","4900":"LIE","4910":"LIE","4920":"LIE","4950":"LIE","4960":"LIE","4970":"LIE","4980":"LIE","4983":"LIE","4987":"LIE","4990":"LIE","6600":"LUX","6630":"LUX","6637":"LUX","6640":"LUX","6642":"LUX","6660":"LUX","6661":"LUX","6662":"LUX","6663":"LUX","6666":"LUX","6670":"LUX","6671":"LUX","6672":"LUX","6673":"LUX","6674":"LUX","6680":"LUX","6681":"LUX","6686":"LUX","6687":"LUX","6688":"LUX","6690":"LUX","6692":"LUX","6698":"LUX","6700":"LUX","6704":"LUX","6706":"LUX","6717":"LUX","6720":"LUX","6721":"LUX","6723":"LUX","6724":"LUX","6730":"LUX","6740":"LUX","6741":"LUX","6742":"LUX","6743":"LUX","6747":"LUX","6750":"LUX","6760":"LUX","6761":"LUX","6762":"LUX","6767":"LUX","6769":"LUX","6780":"LUX","6781":"LUX","6782":"LUX","6790":"LUX","6791":"LUX","6792":"LUX","6800":"LUX","6810":"LUX","6811":"LUX","6812":"LUX","6813":"LUX","6820":"LUX","6821":"LUX","6823":"LUX","6824":"LUX","6830":"LUX","6831":"LUX","6832":"LUX","6833":"LUX","6834":"LUX","6836":"LUX","6838":"LUX","6840":"LUX","6850":"LUX","6851":"LUX","6852":"LUX","6853":"LUX","6856":"LUX","6860":"LUX","6870":"LUX","6880":"LUX","6887":"LUX","6890":"LUX","6900":"LUX","6920":"LUX","6921":"LUX","6922":"LUX","6924":"LUX","6927":"LUX","6929":"LUX","6940":"LUX","6941":"LUX","6950":"LUX","6951":"LUX","6952":"LUX","6953":"LUX","6960":"LUX","6970":"LUX","6971":"LUX","6972":"LUX","6980":"LUX","6982":"LUX","6983":"LUX","6984":"LUX","6986":"LUX","6987":"LUX","6990":"LUX","6997":"LUX","5000":"NAM","5001":"NAM","5002":"NAM","5003":"NAM","5004":"NAM","5020":"NAM","5021":"NAM","5022":"NAM","5024":"NAM","5030":"NAM","5031":"NAM","5032":"NAM","5060":"NAM","5070":"NAM","5080":"NAM","5081":"NAM","5100":"NAM","5101":"NAM","5140":"NAM","5150":"NAM","5170":"NAM","5190":"NAM","5300":"NAM","5310":"NAM","5330":"NAM","5332":"NAM","5333":"NAM","5334":"NAM","5336":"NAM","5340":"NAM","5350":"NAM","5351":"NAM","5352":"NAM","5353":"NAM","5354":"NAM","5360":"NAM","5361":"NAM","5362":"NAM","5363":"NAM","5364":"NAM","5370":"NAM","5372":"NAM","5374":"NAM","5376":"NAM","5377":"NAM","5380":"NAM","5500":"NAM","5501":"NAM","5502":"NAM","5503":"NAM","5504":"NAM","5520":"NAM","5521":"NAM","5522":"NAM","5523":"NAM","5524":"NAM","5530":"NAM","5537":"NAM","5540":"NAM","5541":"NAM","5542":"NAM","5543":"NAM","5544":"NAM","5550":"NAM","5555":"NAM","5560":"NAM","5561":"NAM","5562":"NAM","5563":"NAM","5564":"NAM","5570":"NAM","5571":"NAM","5572":"NAM","5573":"NAM","5574":"NAM","5575":"NAM","5576":"NAM","5580":"NAM","5589":"NAM","5590":"NAM","5600":"NAM","5620":"NAM","5621":"NAM","5630":"NAM","5640":"NAM","5641":"NAM","5644":"NAM","5646":"NAM","5650":"NAM","5651":"NAM","5660":"NAM","5670":"NAM","5680":"NAM"},"attribution":"Postal codes matched to provinces with GeoNames (CC BY 4.0). Province outlines: Natural Earth (public domain)."};
 (function(){const un=z=>z%2?-((z+1)/2):z/2,dp=s=>s.split('|').map(u=>{const t=u.split(','),o=[];let x=0,y=0;for(let i=0;i<t.length;i+=2){x+=un(parseInt(t[i],36));y+=un(parseInt(t[i+1],36));o.push(x+' '+y);}return 'M'+o.join('L')+'Z';}).join('');GEO.provinces.forEach(p=>{p.d=dp(p.d);});})();/*GEO_END*/
 const DARK = () => window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
-const PAL_L = ['#c30045','#101820','#2a7fb8','#4b9b30','#ad0cdf'], PAL_D = ['#ff7da3','#eef0f2','#6cb8ee','#7fd36a','#d28bff'];
+const PAL_L = ['#c30045','#101820','#2a7fb8','#4b9b30','#ad0cdf'], PAL_D = ['#ff7da3','#9fb3c8','#6cb8ee','#7fd36a','#d28bff'];
 const DASHES = [[],[7,4],[2,3],[10,3,2,3]], PTS = ['circle','rect','triangle','rectRot'];   /* series differ by shape and line style, not only by colour */
 const S = {tab:'hl', fam:'ALL', type:'', prod:'', per:'q0', from:'', to:'', gran:'total', grp:'journey', view:'cat', q:'', j:'', j2:'', rc:'all', alert:'ongoing', compact:true, sub:'deliv', win:'3', seg:'all', gc:'n'};
 let DEF = {}, JSET = new Set(), FOCUS = null;
@@ -813,7 +815,9 @@ function drawCharts(defs, ids){
   charts.forEach(c=>c.destroy()); charts=[];
   if(!window.Chart){ NEED_CHART = true; return; }   /* the library is still loading: redrawn when it arrives */
   const dark = DARK(), PAL = dark ? PAL_D : PAL_L;
+  { const c3 = $('c2b'); if (c3) c3.closest('.card').hidden = !(ids.includes('c2b') && defs.length > ids.indexOf('c2b')); }
   Chart.defaults.color = dark ? '#b4c0ca' : '#51626f';
+  Chart.defaults.plugins.tooltip.padding = 10; Chart.defaults.plugins.tooltip.cornerRadius = 10;
   Chart.defaults.borderColor = dark ? 'rgba(255,255,255,.14)' : 'rgba(16,24,32,.12)';
   defs.forEach((d,i)=>{
     const cv = $(ids[i]), fmt = v => d.pct ? fx1(v*100)+' %' : NF.format(v), last = d.labels.length-1;
@@ -828,8 +832,8 @@ function drawCharts(defs, ids){
       if (two) scales.y1 = {beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:d.axisR||''},ticks:{callback:tick}};
     }
     const colOf = (s,j) => s.color ? (dark && s.colorD ? s.colorD : s.color) : PAL[j%PAL.length];
-    charts.push(new Chart(cv,{type:d.type||'line',data:{labels:d.labels,datasets:d.sets.map((s,j)=>({label:s.l,data:s.d,borderWidth:bar?0:2.5,tension:.25,pointRadius:s.ref?0:4,pointStyle:PTS[j%PTS.length],borderDash:bar?undefined:(s.ref?[6,4]:DASHES[j%DASHES.length]),yAxisID:d.horizontal?undefined:(s.right?'y1':'y'),borderColor:colOf(s,j),backgroundColor:colOf(s,j)}))},
-      options:{indexAxis:d.horizontal?'y':'x',maintainAspectRatio:false,animation:false,plugins:{title:{display:true,text:d.title},legend:{position:'bottom',labels:{usePointStyle:!bar,boxWidth:10}}},
+    charts.push(new Chart(cv,{type:d.type||'line',data:{labels:d.labels,datasets:d.sets.map((s,j)=>({label:s.l,data:s.d,borderWidth:bar?0:2.5,maxBarThickness:bar?56:undefined,tension:.25,pointRadius:s.ref?0:4,pointStyle:PTS[j%PTS.length],borderDash:bar?undefined:(s.ref?[6,4]:DASHES[j%DASHES.length]),yAxisID:d.horizontal?undefined:(s.right?'y1':'y'),borderColor:colOf(s,j),backgroundColor:colOf(s,j)}))},
+      options:{indexAxis:d.horizontal?'y':'x',maintainAspectRatio:false,animation:false,plugins:{title:{display:true,text:d.title},legend:{display:d.sets.length>1,position:'bottom',labels:{usePointStyle:!bar,boxWidth:10,boxHeight:10,pointStyleWidth:10}},tooltip:{callbacks:{label:c=>{ const v = c.parsed[d.horizontal?'x':'y']; return ' '+c.dataset.label+' : '+(v==null?'–':fmt(v)); }}}},
                scales, interaction:{mode:'index',intersect:false}}}));
   });
 }
@@ -1778,6 +1782,9 @@ function filtLabel(){   /* mobile: the filters sit behind a button that says how
   const k = ['fam','type','prod','per','gran','q'].filter(x=>S[x] && DEF && S[x]!==DEF[x]).length;
   $('bFilt').textContent = 'Filters'+(k ? ' ('+k+')' : '');
 }
+/* the footnotes are folded, except those that carry a warning (missing or old data, loading problem) */
+const NOTE_WARN = /not available|unavailable|could not|old structure|still loading|not found/i;
+function autoOpenNotes(){ document.querySelectorAll('details.note').forEach(d=>{ const p = d.querySelector('p'); if (p && NOTE_WARN.test(p.textContent)) d.open = true; }); }
 function render(){
   CNT = null; const cfg = TABS[S.tab];
   let ctl = (S.tab==='ins' && S.sub!=='deliv') ? (S.sub==='lists' ? ['lPer'] : []) : cfg.ctl;
@@ -1794,7 +1801,7 @@ function render(){
   $('v-'+cfg.view).setAttribute('aria-labelledby','tab-'+S.tab);
   if (S.tab==='hl') viewHl(); else if (S.tab==='journeys') viewKpi('journey'); else if (S.tab==='cats') viewKpi(S.view); else if (S.tab==='conv') viewConv();
   else if (S.tab==='ana') viewAna(); else if (S.tab==='ins') viewIns(); else if (S.tab==='reco') viewReco(); else if (S.tab==='alerts') viewAlerts(); else viewSms();
-  updateCtx(); if (can('alerts')) updateBadge(); saveHash();
+  updateCtx(); if (can('alerts')) updateBadge(); saveHash(); autoOpenNotes();
 }
 
 const CACHEABLE = new Set(['','daily','sender','email','domain','audience','sms']), CACHE_MS = 10*60*1000;

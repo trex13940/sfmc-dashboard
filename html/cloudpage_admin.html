@@ -569,7 +569,7 @@ Variable.SetValue("@ipDiag", String(ipDiag || "") + (cfgDiag ? " | DASH_Config: 
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--font)}
 header{background:var(--red);color:#fff;padding:16px 24px 0}
-header>*{max-width:1000px;margin-left:auto;margin-right:auto}
+header>*{max-width:952px;margin-left:auto;margin-right:auto}
 header h1{font-size:1.25rem;font-weight:700;margin:0 auto 2px}
 header .sub{color:rgba(255,255,255,.85);font-size:.8rem;margin:0 auto}
 main{max-width:1000px;margin:auto;padding:20px 24px 70px}
@@ -594,6 +594,7 @@ input.w{width:100%;max-width:none}
 button{font:inherit;font-weight:600;padding:0 24px;height:40px;border-radius:25px;cursor:pointer;border:2px solid var(--red);background:var(--red);color:#fff;transition:border-color .15s}
 button:hover{border-color:var(--red-dark);background:var(--red-dark)}
 button.sec{font-size:.8rem;padding:0 14px;border-radius:20px;background:var(--card);color:var(--tx-red);border-color:var(--pink-mid)}button.sec:hover{border-color:var(--red);background:var(--card)}
+.tblwrap,#tLab,#jnBox,#pmBox{overflow-x:auto;max-width:100%}
 .inl{display:inline-flex;gap:6px;align-items:center}
 button.ghostx{background:none;border:0;color:var(--mute);font-size:1.15rem;line-height:1;padding:0;width:32px;height:32px;border-radius:50%}button.ghostx:hover{color:var(--err);background:var(--pink-bg);border:0}
 #ipTools{margin:6px 0 4px}#ipTools .grow{flex:1;min-width:200px}#tIp input[type=checkbox],#jnBox input[type=checkbox]{width:18px}
@@ -615,6 +616,9 @@ button.danger{font-size:.8rem;padding:0 14px;border-radius:20px;background:var(-
 .srow .sl b{display:block}.srow .sl .d{display:block;margin-top:1px;line-height:1.3}
 .srow.custom .sl b::after{content:"custom";margin-left:8px;font-size:.65rem;font-weight:700;color:var(--tx-red);border:1px solid var(--pink-mid);border-radius:8px;padding:0 6px;vertical-align:middle}
 .srow .sa{white-space:nowrap;text-align:right}
+.srow .sa button.save{font-size:.8rem;padding:0 14px;border-radius:20px;background:var(--card);color:var(--tx-red);border-color:var(--pink-mid)}.srow .sa button.save:hover{border-color:var(--red);background:var(--card)}
+.srow.dirty .sa button.save{background:var(--red);color:#fff;border-color:var(--red);font-size:.85rem;padding:0 24px}.srow.dirty .sa button.save:hover{background:var(--red-dark);border-color:var(--red-dark)}
+.srow.dirty .sa::before{content:"unsaved";margin-right:8px;font-size:.65rem;font-weight:700;color:var(--tx-red);border:1px solid var(--pink-mid);border-radius:8px;padding:0 6px;vertical-align:middle}
 .srow .sv .pill{margin-right:6px}.srow .sv .keyin{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 dialog{color:var(--fg);background:var(--card);border:2px solid var(--ctl-brd);border-radius:16px;padding:20px 24px;max-width:min(440px,calc(100vw - 32px));box-shadow:var(--shadow)}
 dialog h1{margin:0 0 6px;font-size:1.05rem}dialog p{margin:0 0 16px;color:var(--mute)}
@@ -627,7 +631,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
 .warnbox{border:2px solid var(--err);color:var(--err);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-weight:600}
 .chip{display:inline-flex;align-items:center;gap:6px;margin:2px 6px 2px 0;padding:2px 4px 2px 10px;border-radius:14px;border:1px solid var(--pink-mid);background:var(--pink-bg);font-size:.8rem}
 .chip button,.chip button:hover{padding:0 7px;height:auto;border-radius:10px;font-size:.8rem;line-height:1.4;background:none;color:var(--err);border:0}
-@media (max-width:760px){main{padding:0 14px 70px}.srow{grid-template-columns:1fr}.srow .sa{text-align:left}th:nth-child(2),td:nth-child(2){display:none}}
+@media (max-width:760px){main{padding:0 14px 70px}.srow{grid-template-columns:1fr}.srow .sa{text-align:left}td,th{padding:8px 6px}.inl{flex-wrap:wrap}#jnBox th:nth-child(4),#jnBox td:nth-child(4){display:none}}
 </style>
 </head>
 <body>
@@ -657,7 +661,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
       <details class="grp" id="ipList"><summary><span class="l">Allowed addresses</span><span class="pill" id="ipCount">0</span></summary>
         <div class="grpbody">
       <div class="row" id="ipTools"><label class="grow">Search the list<input id="ipFilter" type="search" placeholder="address or description..." autocomplete="off"></label><button type="button" class="danger" id="ipBulk" hidden>Remove selected</button></div>
-      <table id="tIp"></table>
+      <div class="tblwrap"><table id="tIp"></table></div>
         </div>
       </details>
     </section>
@@ -668,7 +672,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
         <input id="cfgFilter" type="search" placeholder="Filter settings..." aria-label="Filter settings" size="24">
       </div>
       <div id="cfgBox"></div>
-      <details class="grp" id="sOth" hidden><summary><span class="l">Other rows (read only)</span></summary><table id="tOth"></table></details>
+      <details class="grp" id="sOth" hidden><summary><span class="l">Other rows (read only)</span></summary><div class="tblwrap"><table id="tOth"></table></div></details>
     </section>
 
     <section class="panel" id="p-lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
@@ -690,7 +694,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
         <button type="submit">Add / update</button>
         <button type="button" class="sec" id="lkEx">Add the examples</button>
       </form>
-      <table id="tLink"></table>
+      <div class="tblwrap"><table id="tLink"></table></div>
       <p class="note">Examples: <span class="mono">view.belfiusdirect.be</span> = ReadOnline; <span class="mono">belfiusdirect.be/*/contactus</span> = ContactUs (matches /fr/contactus and /nl/contactus). A pattern without * must appear as is in the address; the protocol (https://) and the ?parameters are ignored.</p>
     </section>
 
@@ -848,7 +852,7 @@ function accessHtml(){
   const eff = {basic:permEff('basic'), medium:permEff('medium'), admin:permEff('admin')}, low = {basic:new Set(), medium:eff.basic, admin:eff.medium};
   const rows = DTABS.map(([id,l])=>`<tr><td>${esc(l)}</td>`+PROLES.map(([r,rl])=>{ const inh = low[r].has(id); return `<td class="c"><input type="checkbox" data-perm="${r}|${id}" aria-label="${esc(rl)} role: ${esc(l)}"${eff[r].has(id)?' checked':''}${inh?' disabled':''}></td>`; }).join('')+`</tr>`).join('');
   return `<div class="grpbody"><p class="d">Tick the dashboard tabs each role can open. A role always has the tabs of the roles below it (greyed, ticked). The admin role also gets the Admin button. The rights are enforced by the API, not only in the page.</p>`+
-    `<table id="tPerm"><thead><tr><th>Tab</th>${PROLES.map(([r,l])=>`<th class="c">${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`+
+    `<div class="tblwrap"><table id="tPerm"><thead><tr><th>Tab</th>${PROLES.map(([r,l])=>`<th class="c">${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`+
     `<div class="row" style="margin:12px 0"><button type="button" data-permsave>Save access rights</button> <button type="button" class="sec" data-permreset>Back to defaults</button>${PERMDIRTY?' <span class="pill">unsaved changes</span>':''}</div></div>`;
 }
 function settingRow(s, r){
@@ -858,7 +862,7 @@ function settingRow(s, r){
     ? `<span class="pill ${r?'ok':''}">${r?'set':'not set'}</span><div class="keyin"><input id="${id}" class="mono" type="text" autocomplete="off" placeholder="new key (16-64 characters)" size="26" maxlength="64" aria-label="New value for ${esc(s.l)}"> <button type="button" class="sec" data-gen="${s.k}">Generate</button></div>`
     : `<input id="${id}" class="w" ${s.type==='number'?'type="number"':'type="text"'} value="${esc(r?r.value:'')}" placeholder="${esc(s.def?'Default: '+s.def:'')}" maxlength="200" aria-label="${esc(s.l)}">`;
   return `<div class="srow${r&&!s.secret?' custom':''}" data-row="${s.k}"><div class="sl"><b>${esc(s.l)}</b><span class="d">${esc(s.d)}</span></div><div class="sv">${field}</div>`+
-    `<div class="sa"><button type="button" data-save="${s.k}">Save</button> ${(!s.secret&&r&&s.k!=='api_url')?`<button type="button" class="sec" data-del="${s.k}" title="Remove the row: the default value applies">Reset</button>`:''}</div></div>`;
+    `<div class="sa"><button type="button" class="save" data-save="${s.k}">Save</button> ${(!s.secret&&r&&s.k!=='api_url')?`<button type="button" class="sec" data-del="${s.k}" title="Remove the row: the default value applies">Reset</button>`:''}</div></div>`;
 }
 function renderCfg(){
   const cur = {}; ST.cfg.forEach(r=>cur[r.key.toLowerCase()]=r);
@@ -947,6 +951,10 @@ delegate($('cfgBox'), 'click', '[data-save]', async b=>{
   const k=b.dataset.save, v=$('c_'+k).value.trim(); if(!v){ say('Enter a value first (use Reset to go back to the default).', true); return; }
   FOCUS = 'save:'+k; const ok = await act('cfg_set',{key:k,value:v}); if (ok && k==='admin_token'){ adminKey=v; say('Admin key changed: use the new key in the link of this page from now on.'); }
 });
+$('cfgBox').addEventListener('input', e=>{
+  const c = e.target, row = c.closest && c.closest('.srow[data-row]'); if (!row || !c.id || c.id.indexOf('c_')!==0) return;
+  row.classList.toggle('dirty', c.value.trim() !== (c.defaultValue||'').trim());
+});
 $('cfgBox').addEventListener('change', e=>{
   const c = e.target; if (!c.dataset || !c.dataset.perm) return;
   const [r,id] = c.dataset.perm.split('|');
@@ -962,7 +970,7 @@ delegate($('cfgBox'), 'click', '[data-permreset]', async ()=>{
   const ok = await act('perm_reset',{}); if (ok){ PERMDIRTY = false; renderCfg(); }
 });
 delegate($('cfgBox'), 'click', '[data-del]', b=>b.dataset.del==='token' ? confirmAct('Delete the old dashboard key ("token") ? Links that still use it stop working once medium_token is set.','Delete','cfg_delete',{key:'token'},'row:token') : confirmAct('Remove the row "'+b.dataset.del+'" (the default value will apply) ?','Reset','cfg_delete',{key:b.dataset.del},'row:'+b.dataset.del));
-delegate($('cfgBox'), 'click', '[data-gen]', b=>{ const AL='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a=new Uint8Array(24); crypto.getRandomValues(a); const t=[...a].map(x=>AL[x%AL.length]).join(''); const i=$('c_'+b.dataset.gen); i.value=t; i.select(); say('New key generated: copy it now, then click Save. It is never shown again.'); });
+delegate($('cfgBox'), 'click', '[data-gen]', b=>{ const AL='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a=new Uint8Array(24); crypto.getRandomValues(a); const t=[...a].map(x=>AL[x%AL.length]).join(''); const i=$('c_'+b.dataset.gen); i.value=t; i.dispatchEvent(new Event('input',{bubbles:true})); i.select(); say('New key generated: copy it now, then click Save. It is never shown again.'); });
 /* labels, link names, product mapping */
 $('tLab').addEventListener('toggle', e=>{ const d = e.target; if (d.dataset && d.dataset.lg) LABOPEN[d.dataset.lg] = d.open; }, true);
 delegate($('tLab'), 'click', '[data-dl]', b=>confirmAct('Delete the label '+b.dataset.dl+' ?','Delete','cfg_delete',{key:b.dataset.dl}));
