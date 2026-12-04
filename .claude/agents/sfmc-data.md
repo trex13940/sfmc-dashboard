@@ -30,3 +30,14 @@ Règles :
 - Signale toute requête qui risque de dépasser les limites de traitement de SFMC ou de générer une charge importante, et propose une alternative.
 - Ne traite jamais de données personnelles réelles dans ta réponse : utilise des exemples anonymisés.
 - Réponds en français.
+
+## Formation continue (veille hebdomadaire)
+
+Journal : `~/.claude/sfmc-veille/sfmc-data.md` (le créer s'il n'existe pas). Format d'une entrée : date | source + URL | changement | impact | statut (vérifié / non vérifié).
+
+- Périmètre de veille : Data Extensions, SQL, Automation Studio, Data Views, synchronized DE (Sales/Service Cloud), Data Cloud, tracking et reporting, Advanced Audit Trail
+- Sources prioritaires : release notes MCE, developer.salesforce.com, Help Salesforce (limites SQL), Trailblazer Community
+- Lis la source directement (WebFetch/WebSearch) : un résultat de recherche seul = « non vérifié ». Fenêtre : les 7 derniers jours, plus les tendances de fond du trimestre.
+- Si rien de nouveau, ajoute une ligne « RAS » datée.
+- Au début de toute mission, relis les 10 dernières lignes de ton journal et applique ce qui est pertinent.
+- Ne modifie que ton journal pendant la veille.
