@@ -17,7 +17,7 @@ SELECT
     CASE WHEN z.Status = 'Signed' THEN z.CJourney END AS ConvJourney,
     CASE WHEN z.Status = 'Signed' THEN cjb.EmailName END AS ConvEmailName,
     CASE WHEN z.Status = 'Signed' AND z.CSend IS NOT NULL THEN CONVERT(char(7), CAST(TODATETIMEOFFSET(z.CSend, '-06:00') AT TIME ZONE 'Central European Standard Time' AS datetime2), 120) END AS ConvSendMonth
-FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status) AS Status, MAX(y.PageOrigin) AS PageOrigin, MAX(y.LeadGroup) AS AnyGroup,
+FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status) AS Status, MAX(y.LeadGroup) AS AnyGroup,
            MAX(y.SubFound) AS SubFound, MAX(y.SendsCand) AS SendsCand, MAX(y.SendsProd) AS SendsProd, MAX(y.SendsKind) AS SendsKind,
            MAX(CASE WHEN y.rnO = 1 AND y.Kind IS NOT NULL THEN y.JourneyName END) AS OJourney,
            MAX(CASE WHEN y.rnO = 1 AND y.Kind IS NOT NULL THEN y.JProd END) AS OProd,
@@ -51,7 +51,7 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                             ELSE DATEADD(day, 70, u.CreatedDate) END AS SignCap
                 FROM (SELECT x.*,
                              MIN(CASE WHEN x.IsOffer = 1 AND x.ProdOk = 1 AND x.EventDate <= DATEADD(day, 70, x.CreatedDate) THEN x.EventDate END) OVER (PARTITION BY x.LeadId) AS FirstOffer
-                      FROM (SELECT l.LeadId AS LeadId, l.Email AS Email, l.Status AS Status, l.CreatedDate AS CreatedDate, l.PageOrigin AS PageOrigin,
+                      FROM (SELECT l.LeadId AS LeadId, l.Status AS Status, l.CreatedDate AS CreatedDate,
                l.LeadGroup AS LeadGroup,
                l.SubFound AS SubFound,
                CASE WHEN j.JourneyName IS NULL THEN 0 ELSE 1 END AS Cand,

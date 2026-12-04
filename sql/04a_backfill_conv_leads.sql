@@ -1,9 +1,7 @@
 SELECT l.Id AS LeadId,
-       l.Email AS Email,
        l.Status AS Status,
        l.CreatedDate AS CreatedDate,
        l.LastModifiedDate AS LastModifiedDate,
-       l.Page_Origin__c AS PageOrigin,
        ISNULL(lm.ProductGroup, 'OTHER') AS LeadGroup,
        CASE WHEN sub.SubscriberID IS NULL THEN 0 ELSE 1 END AS SubFound,
        sub.SubscriberID AS SubID
