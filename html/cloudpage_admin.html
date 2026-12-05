@@ -223,7 +223,7 @@ function caBuild(req) {
     for (l = 0; l < CA_LANGS.length; l++) {
       for (t = 0; t < types.length; t++) {
         a = flow + "_" + comm + "_" + prods[pr] + "_" + camp + "_" + CA_LANGS[l] + "_" + types[t] + "_" + month;
-        assets.push({ AssetName: a, JourneyName: journey, ProductCode: prods[pr], Lang: CA_LANGS[l], AssetType: types[t], Description: flow + "_" + prods[pr] + "_" + comm + "_" + camp + "_" + CA_LANGS[l] + "_" + types[t], Created: created });
+        assets.push({ AssetName: a, JourneyName: journey, ProductCode: prods[pr], Lang: CA_LANGS[l], AssetType: types[t], Description: flow + "_" + prods[pr] + "_" + comm + "_" + camp + "_" + types[t] + "_" + CA_LANGS[l], Created: created });
       }
     }
   }
@@ -1156,7 +1156,7 @@ function caCompute(){
     out.sfmc = [v.flow,v.product,v.camp,v.month].join('_'); out.code = ('email_sfmc_'+out.sfmc).toLowerCase(); out.journey = [v.flow,commj,v.product,v.camp,v.month].join('_');
     out.link = '?pk_campaign='+out.code+'&pk_source=sfmc&pk_medium=email&pk_cid=[ADD CAMPAIGN ID]';
     const prods = v.mode==='each' ? v.covered : [v.product];
-    prods.forEach(p=>CA_LANGS.forEach(l=>v.types.forEach(t=>out.assets.push({name:[v.flow,v.comm,p,v.camp,l,t,v.month].join('_'), descr:[v.flow,p,v.comm,v.camp,l,t].join('_')}))));
+    prods.forEach(p=>CA_LANGS.forEach(l=>v.types.forEach(t=>out.assets.push({name:[v.flow,v.comm,p,v.camp,l,t,v.month].join('_'), descr:[v.flow,p,v.comm,v.camp,t,l].join('_')}))));
   }
   return out;
 }

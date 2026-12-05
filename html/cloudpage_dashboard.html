@@ -605,16 +605,17 @@ const _ec = new Map();
 function parseEmail(name){
   if (_ec.has(name)) return _ec.get(name);
   const raw = String(name||''), clean = cleanAsset(raw), p = clean.split('_');
-  const o = {raw, clean, fam:(p[0]||'').toUpperCase(), type:(p[1]||'').toUpperCase(), product:normProd(p[2]), campaign:'', lang:'', detail:'', label:clean};
+  const o = {raw, clean, fam:(p[0]||'').toUpperCase(), type:(p[1]||'').toUpperCase(), product:normProd(p[2]), campaign:'', lang:'', asset:'', detail:'', label:clean};
   if (p.length >= 4){
     const campRaw = p[3]||'';
     o.campaign = campRaw.split('-')[0]; o.labelFull = null;
     for (let i=4;i<p.length;i++){ if (/^(FR|NL)$/i.test(p[i])){ o.lang = p[i].toUpperCase(); break; } }
+    for (let i=4;i<p.length;i++){ if (/^(EM\d*|EMA|EMB|REM\d*|SMS)$/i.test(p[i])){ o.asset = p[i].toUpperCase(); break; } }   /* asset type : first email, A/B versions, reminder, SMS */
     const low = raw.toLowerCase();
     if (o.product==='PET') o.detail = /dog|chien|hond/.test(low) ? 'dog' : /cat(?!alog|egor)|chat|kat/.test(low) ? 'cat' : '';
     if (o.product==='HOM') o.detail = /renter|locataire|huurder/.test(low) ? 'renters' : /owner|proprio|eigenaar/.test(low) ? 'owner' : '';
-    o.label = [o.fam, o.type, o.product+(o.detail?' ('+o.detail+')':''), o.campaign].join('_');
-    o.labelFull = [o.fam, o.type, o.product+(o.detail?' ('+o.detail+')':''), campRaw].join('_');   /* keeps the "-info" part of the campaign name (SMS) */
+    o.label = [o.fam, o.type, o.product+(o.detail?' ('+o.detail+')':''), o.campaign].concat(o.asset?[o.asset]:[]).join('_');
+    o.labelFull = [o.fam, o.type, o.product+(o.detail?' ('+o.detail+')':''), campRaw].concat(o.asset?[o.asset]:[]).join('_');   /* keeps the "-info" part of the campaign name (SMS) */
   }
   _ec.set(name,o); return o;
 }
