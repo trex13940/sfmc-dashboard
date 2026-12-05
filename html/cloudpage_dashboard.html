@@ -610,7 +610,7 @@ function parseEmail(name){
     const campRaw = p[3]||'';
     o.campaign = campRaw.split('-')[0]; o.labelFull = null;
     for (let i=4;i<p.length;i++){ if (/^(FR|NL)$/i.test(p[i])){ o.lang = p[i].toUpperCase(); break; } }
-    for (let i=4;i<p.length;i++){ if (/^(EM\d*|EMA|EMB|REM\d*|SMS)$/i.test(p[i])){ o.asset = p[i].toUpperCase(); break; } }   /* asset type : first email, A/B versions, reminder, SMS */
+    for (let i=4;i<p.length;i++){ if (/^(EM|EMA|EMB|REM|SMS)$/i.test(p[i])){ o.asset = p[i].toUpperCase(); break; } }   /* asset type : first email, A/B versions, reminder, SMS */
     const low = raw.toLowerCase();
     if (o.product==='PET') o.detail = /dog|chien|hond/.test(low) ? 'dog' : /cat(?!alog|egor)|chat|kat/.test(low) ? 'cat' : '';
     if (o.product==='HOM') o.detail = /renter|locataire|huurder/.test(low) ? 'renters' : /owner|proprio|eigenaar/.test(low) ? 'owner' : '';
