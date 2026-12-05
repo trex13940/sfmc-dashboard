@@ -37,7 +37,7 @@ Les étapes A, B et C plus bas restent la référence détaillée des changement
 - [ ] **Longueurs de champs** : `DASH_Conversions.Product` Text(30), `DASH_Conversions.LeadProduct` Text(50) et, si elle existe, `DASH_Audit_Leads.PageOrigin` Text(200) (évite « String or binary data would be truncated »).
 
 **À tester**
-- [ ] **Requêtes quotidiennes** (01, 06, 08, 10, 15, 28, restées sur `SubscriberKey`) : regarder la durée du prochain passage ; si l'une approche les 30 minutes, la remettre sur `SubscriberID` (le backfill l'a montré plus rapide).
+- [ ] **Requêtes quotidiennes** (01, 06, 08, 10, 15, 28 et 02) : elles sont revenues sur `SubscriberID` (la 01 dépassait les 30 minutes avec `SubscriberKey`, son backfill passait) ; remplacer leur texte dans Automation Studio et vérifier la durée du prochain passage (la 01 devrait redevenir rapide).
 - [ ] **Conversions quotidiennes en trois étapes** (`02a_conv_leads.sql`, `02b_conv_sends.sql`, `02c_conv_attribution.sql`, dans cet ordre, vers `DASH_Conv_Leads` et `DASH_Conv_Sends` en Overwrite puis `DASH_Conversions` en Update) : mettre dans l'automation quotidienne à la place de `02_conversions.sql` et tester (durée, nombre de lignes comparé à la version unique).
 - [ ] **Contrôles de cohérence de la revue SQL** (rapport `docs/revue_sql_2026-12-04.md`, section 5, à lancer un par un dans Query Studio) : **K2** (sémantique de `_Click.IsUnique` : risque de lignes multipliées dans les KPI), **K1**, **K5** (catégories acceptées par `O__[_]%`), **K13** (journeys écartées du produit), **K14** (signatures tardives, leads de 92 à 126 jours), **K16** (SMS de 154 à 160 caractères comptés pour 2 segments), **K21** (longueurs réelles des champs). Selon les résultats : correctifs proposés dans le rapport (A3, R1 à R5).
 

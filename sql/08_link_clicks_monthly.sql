@@ -25,7 +25,7 @@ FROM (
             LEFT(CASE WHEN ISNULL(c.LinkContent, '') LIKE 'http%' THEN LEFT(ISNULL(c.LinkContent, ''), CASE WHEN CHARINDEX('?', ISNULL(c.LinkContent, '') + '?') < CHARINDEX('#', ISNULL(c.LinkContent, '') + '#') THEN CHARINDEX('?', ISNULL(c.LinkContent, '') + '?') ELSE CHARINDEX('#', ISNULL(c.LinkContent, '') + '#') END - 1) ELSE ISNULL(c.LinkContent, '') END, 300) AS LinkContent,
             c.IsUnique AS IsUnique
         FROM _Click c
-        JOIN _Sent s ON s.JobID=c.JobID AND s.ListID=c.ListID AND s.BatchID=c.BatchID AND s.SubscriberKey=c.SubscriberKey
+        JOIN _Sent s ON s.JobID=c.JobID AND s.ListID=c.ListID AND s.BatchID=c.BatchID AND s.SubscriberID=c.SubscriberID
         JOIN _JourneyActivity ja ON ja.JourneyActivityObjectID = s.TriggererSendDefinitionObjectID
         JOIN _Journey j ON j.VersionID = ja.VersionID
         JOIN _Job jb ON jb.JobID = c.JobID

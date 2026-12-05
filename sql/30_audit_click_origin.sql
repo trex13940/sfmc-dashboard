@@ -59,7 +59,7 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                              MIN(CASE WHEN x.IsOffer = 1 AND x.ProdOk = 1 AND x.EventDate <= DATEADD(day, 70, x.CreatedDate) THEN x.EventDate END) OVER (PARTITION BY x.LeadId) AS FirstOffer
                       FROM (SELECT l.Id AS LeadId, l.Email AS Email, l.Status AS Status, l.CreatedDate AS CreatedDate, l.Page_Origin__c AS PageOrigin,
                ISNULL(lm.ProductGroup, 'OTHER') AS LeadGroup,
-               CASE WHEN sub.SubscriberKey IS NULL THEN 0 ELSE 1 END AS SubFound,
+               CASE WHEN sub.SubscriberID IS NULL THEN 0 ELSE 1 END AS SubFound,
                CASE WHEN j.JourneyName IS NULL THEN 0 ELSE 1 END AS Cand,
                CASE WHEN j.JourneyName IS NOT NULL AND (j.Prod = 'ALL' OR j.JGroup = ISNULL(lm.ProductGroup, 'OTHER')) THEN 1 ELSE 0 END AS ProdOk,
                CASE WHEN j.JourneyName IS NULL THEN NULL
@@ -69,7 +69,7 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                     ELSE NULL END AS Kind,
                CASE WHEN j.JourneyName LIKE 'ODD[_]OFF[_]%' THEN 1 ELSE 0 END AS IsOffer,
                l.LastModifiedDate AS LastModifiedDate,
-               j.EventDate AS EventDate, j.JobID AS JobID, j.ListID AS ListID, j.BatchID AS BatchID, j.SubscriberKey AS SendSub,
+               j.EventDate AS EventDate, j.JobID AS JobID, j.ListID AS ListID, j.BatchID AS BatchID, j.SubscriberID AS SendSub,
                j.JourneyName AS JourneyName, j.Prod AS JProd,
                CASE WHEN j.FirstClick IS NULL OR j.FirstClick > l.CreatedDate THEN 0
                     WHEN j.FunnelProds LIKE '%|' + ISNULL(lm.ProductGroup, 'OTHER') + '|%' THEN 4
@@ -82,7 +82,7 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                 AND Email LIKE '_%@_%._%' AND Email NOT LIKE '% %' AND Email NOT LIKE '%@%@%' AND Email NOT LIKE '%..%' AND Email NOT LIKE '%@.%' AND Email NOT LIKE '%.@%' AND Email NOT LIKE '.%' AND Email NOT LIKE '%.' AND Email NOT LIKE '%@belfius.be' AND Email NOT LIKE '%@belins.be' AND Email NOT LIKE '%@belfiusdirect.be' AND Email NOT LIKE '%@coronadirect.be') l
         LEFT JOIN DASH_Product_Map lm ON lm.Source = 'LEAD' AND UPPER(l.Page_Origin__c) LIKE lm.Value
         LEFT JOIN _Subscribers sub ON sub.EmailAddress = l.Email
-        LEFT JOIN (SELECT s.SubscriberKey AS SubscriberKey, s.EventDate AS EventDate, s.JobID AS JobID, s.ListID AS ListID, s.BatchID AS BatchID,
+        LEFT JOIN (SELECT s.SubscriberID AS SubscriberID, s.EventDate AS EventDate, s.JobID AS JobID, s.ListID AS ListID, s.BatchID AS BatchID,
                           j0.JourneyName AS JourneyName, j0.Prod AS Prod, j0.JGroup AS JGroup,
                           ck.FirstClick AS FirstClick, ck.FunnelProds AS FunnelProds, ck.PageProds AS PageProds
                    FROM _Sent s
@@ -103,12 +103,12 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                                      AND UPPER(e.Prod + '|' + e.JourneyName) LIKE pm.Value
                                      AND LEN(pm.Value) = (SELECT MAX(LEN(p2.Value)) FROM DASH_Product_Map p2
                                                           WHERE p2.Source = 'EMAIL' AND UPPER(e.Prod + '|' + e.JourneyName) LIKE p2.Value)) j0 ON j0.VersionID = ja.VersionID
-                   LEFT JOIN (SELECT t.JobID AS JobID, t.ListID AS ListID, t.BatchID AS BatchID, t.SubscriberKey AS SubscriberKey,
+                   LEFT JOIN (SELECT t.JobID AS JobID, t.ListID AS ListID, t.BatchID AS BatchID, t.SubscriberID AS SubscriberID,
                           MIN(t.EventDate) AS FirstClick,
                           '|' + STRING_AGG(CASE WHEN t.LKind = 'F' THEN t.LProd END, '|') + '|' AS FunnelProds,
                           '|' + STRING_AGG(CASE WHEN t.LKind = 'P' THEN t.LProd END, '|') + '|' AS PageProds
-                   FROM (SELECT c.JobID AS JobID, c.ListID AS ListID, c.BatchID AS BatchID, c.SubscriberKey AS SubscriberKey, c.EventDate AS EventDate, r.LKind AS LKind, r.LProd AS LProd,
-                                ROW_NUMBER() OVER (PARTITION BY c.JobID, c.ListID, c.BatchID, c.SubscriberKey, c.EventDate, c.URL ORDER BY LEN(r.Pat) DESC) AS rk
+                   FROM (SELECT c.JobID AS JobID, c.ListID AS ListID, c.BatchID AS BatchID, c.SubscriberID AS SubscriberID, c.EventDate AS EventDate, r.LKind AS LKind, r.LProd AS LProd,
+                                ROW_NUMBER() OVER (PARTITION BY c.JobID, c.ListID, c.BatchID, c.SubscriberID, c.EventDate, c.URL ORDER BY LEN(r.Pat) DESC) AS rk
                          FROM _Click c
                          LEFT JOIN (SELECT q.Pat AS Pat,
                                            CASE WHEN q.Nm LIKE 'Funnel(%)' THEN 'F' WHEN q.Nm LIKE 'PageProduit(%)' THEN 'P' END AS LKind,
@@ -117,15 +117,15 @@ FROM (SELECT y.LeadId AS LeadId, MAX(y.CreatedDate) AS CreatedDate, MAX(y.Status
                                           FROM DASH_Config WHERE ConfigKey LIKE 'linkmap[_]%' AND CHARINDEX(' => ', Value) > 0) q) r
                                 ON LOWER(CASE WHEN CHARINDEX('?', c.URL) > 0 THEN LEFT(c.URL, CHARINDEX('?', c.URL) - 1) ELSE c.URL END) LIKE '%' + r.Pat + '%'
                          WHERE c.EventDate >= '20260731 00:00:00' AND c.IsUnique = 1
-                           AND c.SubscriberKey IN (SELECT sb.SubscriberKey FROM _Subscribers sb
+                           AND c.SubscriberID IN (SELECT sb.SubscriberID FROM _Subscribers sb
                                             WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260831 16:00:00' AND ld.CreatedDate < '20260930 16:00:00' AND ld.Email LIKE '_%@_%._%' AND ld.Email NOT LIKE '% %' AND ld.Email NOT LIKE '%@%@%' AND ld.Email NOT LIKE '%..%' AND ld.Email NOT LIKE '%@.%' AND ld.Email NOT LIKE '%.@%' AND ld.Email NOT LIKE '.%' AND ld.Email NOT LIKE '%.' AND ld.Email NOT LIKE '%@belfius.be' AND ld.Email NOT LIKE '%@belins.be' AND ld.Email NOT LIKE '%@belfiusdirect.be' AND ld.Email NOT LIKE '%@coronadirect.be'))) t
                    WHERE t.rk = 1
-                   GROUP BY t.JobID, t.ListID, t.BatchID, t.SubscriberKey) ck
-                ON ck.JobID = s.JobID AND ck.ListID = s.ListID AND ck.BatchID = s.BatchID AND ck.SubscriberKey = s.SubscriberKey
+                   GROUP BY t.JobID, t.ListID, t.BatchID, t.SubscriberID) ck
+                ON ck.JobID = s.JobID AND ck.ListID = s.ListID AND ck.BatchID = s.BatchID AND ck.SubscriberID = s.SubscriberID
                    WHERE s.EventDate >= '20260731 00:00:00'
-                     AND s.SubscriberKey IN (SELECT sb.SubscriberKey FROM _Subscribers sb
+                     AND s.SubscriberID IN (SELECT sb.SubscriberID FROM _Subscribers sb
                                             WHERE sb.EmailAddress IN (SELECT ld.Email FROM Lead_Salesforce_1 ld WHERE ld.CreatedDate >= '20260831 16:00:00' AND ld.CreatedDate < '20260930 16:00:00' AND ld.Email LIKE '_%@_%._%' AND ld.Email NOT LIKE '% %' AND ld.Email NOT LIKE '%@%@%' AND ld.Email NOT LIKE '%..%' AND ld.Email NOT LIKE '%@.%' AND ld.Email NOT LIKE '%.@%' AND ld.Email NOT LIKE '.%' AND ld.Email NOT LIKE '%.' AND ld.Email NOT LIKE '%@belfius.be' AND ld.Email NOT LIKE '%@belins.be' AND ld.Email NOT LIKE '%@belfiusdirect.be' AND ld.Email NOT LIKE '%@coronadirect.be'))) j
-               ON j.SubscriberKey = sub.SubscriberKey
+               ON j.SubscriberID = sub.SubscriberID
               AND j.EventDate > DATEADD(day, -30, l.CreatedDate)
               AND j.EventDate <= DATEADD(day, 126, l.CreatedDate)) x) u) v) w) y
     GROUP BY y.LeadId) z
