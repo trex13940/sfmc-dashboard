@@ -112,7 +112,7 @@ var JM_DE_KEY = cfgv("journey_map_de", "DASH_Journey_Map"), JM_DE_NAME = cfgv("j
 var CA_DE_KEY = cfgv("campaign_de", "DASH_Campaigns"), CA_DE_NAME = cfgv("campaign_name", CA_DE_KEY);
 var CA_AS_KEY = cfgv("campaign_assets_de", "DASH_Campaign_Assets"), CA_AS_NAME = cfgv("campaign_assets_name", CA_AS_KEY);
 var CA_FLOWS = { MKT: ["XSELL", "EVNT", "INFO", "NEWS", "PROMO", "SURV", "WTHR"], OCM: ["CLAIM"], OCL: ["OFF"], OCX: ["BDAY", "INFO", "KM", "POCL", "SURV", "WELC", "WDR", "VVV"],
-                 ODD: ["CLAIM", "DUN", "GREEN", "INV", "OFF", "POL"], ODO: ["OFF", "LEAD", "PRICE"], OKM: ["SCE1", "SCE2", "SCE3"], ORF: ["REQ", "INS"] };
+                 ODD: ["CLAIM", "DOC", "DOCS", "DUN", "GREEN", "INV", "OFF", "POL"], ODO: ["OFF", "LEAD", "PRICE"], OKM: ["SCE1", "SCE2", "SCE3"], ORF: ["REQ", "INS"] };
 var CA_PRODUCTS = ["ASS", "BIK", "CAR", "CAT", "DOG", "FAM", "FUN", "REN", "OWN", "MOT"];
 var CA_GROUPS = { HOM: ["REN", "OWN"], PET: ["CAT", "DOG"], VEH: ["CAR", "MOT"] }, CA_TYPES = ["EM", "EMA", "EMB", "REM", "SMS"], CA_LANGS = ["FR", "NL"];
 var PM_SOURCES = { EMAIL: 1, LEAD: 1, CONTRACT: 1 };
@@ -215,46 +215,50 @@ function caBuild(req) {
   if (month !== "ongoing" && !/^(0[1-9]|1[0-2])20\d\d$/.test(month)) { return { error: "activation month: mmyyyy or ongoing" }; }
   if (req.types !== undefined && req.types !== null) { r = caList(req.types, CA_TYPES, "asset types"); if (r.error) { return r; } types = r.list; }
   prods = (full.length > 1 && mode === "each") ? covered : [product];
-  var commj = (flow === "ODO" || flow === "OCL" || (flow === "ODD" && comm !== "OFF")) ? "ALL" : comm;
-  var journey = flow + "_" + commj + "_" + product + "_" + camp + "_" + month, created = cetStamp().substring(0, 10);
+  var commj = (flow === "ODO" || flow === "OCL" || (flow === "ODD" && comm !== "OFF" && comm !== "DOC" && comm !== "DOCS")) ? "ALL" : comm;   /* regle de l ancien outil ; les documents gardent leur code dans le journey (ODD_DOC_ALL_...) */
+  var sfmc = flow + "_" + product + "_" + camp + "_" + month, journey = flow + "_" + commj + "_" + product + "_" + camp + "_" + month, created = cetStamp().substring(0, 10);
   for (pr = 0; pr < prods.length; pr++) {
     for (l = 0; l < CA_LANGS.length; l++) {
       for (t = 0; t < types.length; t++) {
         a = flow + "_" + comm + "_" + prods[pr] + "_" + camp + "_" + CA_LANGS[l] + "_" + types[t] + "_" + month;
-        assets.push({ AssetName: a, JourneyName: journey, ProductCode: prods[pr], Lang: CA_LANGS[l], AssetType: types[t], Description: flow + "_" + prods[pr] + "_" + comm + "_" + camp + "_" + types[t] + "_" + CA_LANGS[l], Created: created });
+        assets.push({ AssetName: a, CampaignName: sfmc, Comm: comm, JourneyName: journey, ProductCode: prods[pr], Lang: CA_LANGS[l], AssetType: types[t], Description: flow + "_" + prods[pr] + "_" + comm + "_" + camp + "_" + types[t] + "_" + CA_LANGS[l], Created: created });
       }
     }
   }
-  return { row: { JourneyName: journey, Flow: flow, Comm: comm, ProductCode: product, Products: covered.join(","), Campaign: camp, Month: month, Created: created }, assets: assets };
+  return { row: { CampaignName: sfmc, Comm: comm, JourneyName: journey, Flow: flow, ProductCode: product, Products: covered.join(","), Campaign: camp, Month: month, Created: created }, assets: assets };
 }
 function readCamp() { return memo("camp", readCampRaw); }
 function readCampRaw() {
-  var rows = rowsOf(CA_DE_KEY, ["JourneyName", "Flow", "Comm", "ProductCode", "Products", "Campaign", "Month", "Created"]), out = [];
+  var rows = rowsOf(CA_DE_KEY, ["CampaignName", "Comm", "JourneyName", "Flow", "ProductCode", "Products", "Campaign", "Month", "Created"]), out = [];
   for (var i = 0; i < rows.length; i++) {
-    var n = trim(rows[i].JourneyName);
-    if (n) { out.push({ name: n, flow: trim(rows[i].Flow), comm: trim(rows[i].Comm), pcode: trim(rows[i].ProductCode), products: trim(rows[i].Products), campaign: trim(rows[i].Campaign), month: trim(rows[i].Month), created: trim(rows[i].Created) }); }
+    var n = trim(rows[i].CampaignName);
+    if (n) { out.push({ name: n, comm: trim(rows[i].Comm), journey: trim(rows[i].JourneyName), flow: trim(rows[i].Flow), pcode: trim(rows[i].ProductCode), products: trim(rows[i].Products), campaign: trim(rows[i].Campaign), month: trim(rows[i].Month), created: trim(rows[i].Created) }); }
   }
   return out;
 }
-function findCamp(name) { var l = readCamp(); for (var i = 0; i < l.length; i++) { if (l[i].name === name) { return l[i]; } } return null; }
+function findCamp(name, comm) { var l = readCamp(); for (var i = 0; i < l.length; i++) { if (l[i].name === name && l[i].comm === comm) { return l[i]; } } return null; }
 function saveCamp(r) {
-  var ex = findCamp(r.JourneyName) !== null;
+  var ex = findCamp(r.CampaignName, r.Comm) !== null, K = ["CampaignName", "Comm"], V = [r.CampaignName, r.Comm];
   tryChain("saving the campaign", [
-    { name: "Core", fn: function () { var de = DataExtension.Init(CA_DE_KEY); if (ex) { de.Rows.Update({ Flow: r.Flow, Comm: r.Comm, ProductCode: r.ProductCode, Products: r.Products, Campaign: r.Campaign, Month: r.Month, Created: r.Created }, ["JourneyName"], [r.JourneyName]); } else { de.Rows.Add({ JourneyName: r.JourneyName, Flow: r.Flow, Comm: r.Comm, ProductCode: r.ProductCode, Products: r.Products, Campaign: r.Campaign, Month: r.Month, Created: r.Created }); } } },
-    { name: "WSProxy", fn: function () {
-        var pr = [{ Name: "Flow", Value: r.Flow }, { Name: "Comm", Value: r.Comm }, { Name: "ProductCode", Value: r.ProductCode }, { Name: "Products", Value: r.Products }, { Name: "Campaign", Value: r.Campaign }, { Name: "Month", Value: r.Month }, { Name: "Created", Value: r.Created }], p = new Script.Util.WSProxy();
-        if (ex) { wsStatus(p.updateItem("DataExtensionObject", { CustomerKey: CA_DE_KEY, Keys: [{ Name: "JourneyName", Value: r.JourneyName }], Properties: pr })); }
-        else { pr.push({ Name: "JourneyName", Value: r.JourneyName }); wsStatus(p.createItem("DataExtensionObject", { CustomerKey: CA_DE_KEY, Properties: pr })); }
+    { name: "Core", fn: function () {
+        var de = DataExtension.Init(CA_DE_KEY);
+        if (ex) { de.Rows.Update({ JourneyName: r.JourneyName, Flow: r.Flow, ProductCode: r.ProductCode, Products: r.Products, Campaign: r.Campaign, Month: r.Month, Created: r.Created }, K, V); }
+        else { de.Rows.Add({ CampaignName: r.CampaignName, Comm: r.Comm, JourneyName: r.JourneyName, Flow: r.Flow, ProductCode: r.ProductCode, Products: r.Products, Campaign: r.Campaign, Month: r.Month, Created: r.Created }); }
       } },
-    { name: "UpsertData", fn: function () { Platform.Function.UpsertData(CA_DE_NAME, 1, "JourneyName", r.JourneyName, "Flow", r.Flow, "Comm", r.Comm, "ProductCode", r.ProductCode, "Products", r.Products, "Campaign", r.Campaign, "Month", r.Month, "Created", r.Created); } }
-  ], function () { fresh("camp"); var c = findCamp(r.JourneyName); return !!c && c.products === r.Products && c.comm === r.Comm && c.month === r.Month; });
+    { name: "WSProxy", fn: function () {
+        var pr = [{ Name: "JourneyName", Value: r.JourneyName }, { Name: "Flow", Value: r.Flow }, { Name: "ProductCode", Value: r.ProductCode }, { Name: "Products", Value: r.Products }, { Name: "Campaign", Value: r.Campaign }, { Name: "Month", Value: r.Month }, { Name: "Created", Value: r.Created }], p = new Script.Util.WSProxy();
+        if (ex) { wsStatus(p.updateItem("DataExtensionObject", { CustomerKey: CA_DE_KEY, Keys: [{ Name: "CampaignName", Value: r.CampaignName }, { Name: "Comm", Value: r.Comm }], Properties: pr })); }
+        else { pr.push({ Name: "CampaignName", Value: r.CampaignName }); pr.push({ Name: "Comm", Value: r.Comm }); wsStatus(p.createItem("DataExtensionObject", { CustomerKey: CA_DE_KEY, Properties: pr })); }
+      } },
+    { name: "UpsertData", fn: function () { Platform.Function.UpsertData(CA_DE_NAME, 2, "CampaignName", r.CampaignName, "Comm", r.Comm, "JourneyName", r.JourneyName, "Flow", r.Flow, "ProductCode", r.ProductCode, "Products", r.Products, "Campaign", r.Campaign, "Month", r.Month, "Created", r.Created); } }
+  ], function () { fresh("camp"); var c = findCamp(r.CampaignName, r.Comm); return !!c && c.products === r.Products && c.journey === r.JourneyName && c.month === r.Month; });
 }
-function deleteCamp(name) {
+function deleteCamp(name, comm) {
   tryChain("deleting the campaign", [
-    { name: "Core", fn: function () { DataExtension.Init(CA_DE_KEY).Rows.Remove(["JourneyName"], [name]); } },
-    { name: "WSProxy", fn: function () { wsStatus(new Script.Util.WSProxy().deleteItem("DataExtensionObject", { CustomerKey: CA_DE_KEY, Keys: [{ Name: "JourneyName", Value: name }] })); } },
-    { name: "DeleteData", fn: function () { Platform.Function.DeleteData(CA_DE_NAME, ["JourneyName"], [name]); } }
-  ], function () { fresh("camp"); return findCamp(name) === null; });
+    { name: "Core", fn: function () { DataExtension.Init(CA_DE_KEY).Rows.Remove(["CampaignName", "Comm"], [name, comm]); } },
+    { name: "WSProxy", fn: function () { wsStatus(new Script.Util.WSProxy().deleteItem("DataExtensionObject", { CustomerKey: CA_DE_KEY, Keys: [{ Name: "CampaignName", Value: name }, { Name: "Comm", Value: comm }] })); } },
+    { name: "DeleteData", fn: function () { Platform.Function.DeleteData(CA_DE_NAME, ["CampaignName", "Comm"], [name, comm]); } }
+  ], function () { fresh("camp"); return findCamp(name, comm) === null; });
 }
 /* reponse par morceaux : chaque action ne renvoie que la partie qu'elle a modifiee (le navigateur fusionne) ; "list" renvoie tout */
 function ipsPart(s) {
@@ -275,14 +279,14 @@ function pmapPart(s) {
 }
 function readAssets() { return memo("asst", readAssetsRaw); }
 function readAssetsRaw() {
-  var rows = rowsOf(CA_AS_KEY, ["AssetName", "JourneyName", "ProductCode", "Lang", "AssetType", "Description", "Created"]), out = [];
+  var rows = rowsOf(CA_AS_KEY, ["AssetName", "CampaignName", "Comm", "JourneyName", "ProductCode", "Lang", "AssetType", "Description", "Created"]), out = [];
   for (var i = 0; i < rows.length; i++) {
     var n = trim(rows[i].AssetName);
-    if (n) { out.push({ name: n, journey: trim(rows[i].JourneyName), pcode: trim(rows[i].ProductCode), lang: trim(rows[i].Lang), type: trim(rows[i].AssetType), descr: trim(rows[i].Description), created: trim(rows[i].Created) }); }
+    if (n) { out.push({ name: n, campaign: trim(rows[i].CampaignName), comm: trim(rows[i].Comm), journey: trim(rows[i].JourneyName), pcode: trim(rows[i].ProductCode), lang: trim(rows[i].Lang), type: trim(rows[i].AssetType), descr: trim(rows[i].Description), created: trim(rows[i].Created) }); }
   }
   return out;
 }
-function assetProps(r) { return [{ Name: "JourneyName", Value: r.JourneyName }, { Name: "ProductCode", Value: r.ProductCode }, { Name: "Lang", Value: r.Lang }, { Name: "AssetType", Value: r.AssetType }, { Name: "Description", Value: r.Description }, { Name: "Created", Value: r.Created }]; }
+function assetProps(r) { return [{ Name: "CampaignName", Value: r.CampaignName }, { Name: "Comm", Value: r.Comm }, { Name: "JourneyName", Value: r.JourneyName }, { Name: "ProductCode", Value: r.ProductCode }, { Name: "Lang", Value: r.Lang }, { Name: "AssetType", Value: r.AssetType }, { Name: "Description", Value: r.Description }, { Name: "Created", Value: r.Created }]; }
 function saveAssets(rows) {
   if (!rows.length) { return; }
   var have = {}, cur = readAssets(), i;
@@ -292,8 +296,8 @@ function saveAssets(rows) {
         var de = DataExtension.Init(CA_AS_KEY), k, r;
         for (k = 0; k < rows.length; k++) {
           r = rows[k];
-          if (have[r.AssetName] === 1) { de.Rows.Update({ JourneyName: r.JourneyName, ProductCode: r.ProductCode, Lang: r.Lang, AssetType: r.AssetType, Description: r.Description, Created: r.Created }, ["AssetName"], [r.AssetName]); }
-          else { de.Rows.Add({ AssetName: r.AssetName, JourneyName: r.JourneyName, ProductCode: r.ProductCode, Lang: r.Lang, AssetType: r.AssetType, Description: r.Description, Created: r.Created }); }
+          if (have[r.AssetName] === 1) { de.Rows.Update({ CampaignName: r.CampaignName, Comm: r.Comm, JourneyName: r.JourneyName, ProductCode: r.ProductCode, Lang: r.Lang, AssetType: r.AssetType, Description: r.Description, Created: r.Created }, ["AssetName"], [r.AssetName]); }
+          else { de.Rows.Add({ AssetName: r.AssetName, CampaignName: r.CampaignName, Comm: r.Comm, JourneyName: r.JourneyName, ProductCode: r.ProductCode, Lang: r.Lang, AssetType: r.AssetType, Description: r.Description, Created: r.Created }); }
         }
       } },
     { name: "WSProxy", fn: function () {
@@ -305,7 +309,7 @@ function saveAssets(rows) {
         }
       } },
     { name: "UpsertData", fn: function () {
-        for (var k = 0; k < rows.length; k++) { var r = rows[k]; Platform.Function.UpsertData(CA_AS_NAME, 1, "AssetName", r.AssetName, "JourneyName", r.JourneyName, "ProductCode", r.ProductCode, "Lang", r.Lang, "AssetType", r.AssetType, "Description", r.Description, "Created", r.Created); }
+        for (var k = 0; k < rows.length; k++) { var r = rows[k]; Platform.Function.UpsertData(CA_AS_NAME, 1, "AssetName", r.AssetName, "CampaignName", r.CampaignName, "Comm", r.Comm, "JourneyName", r.JourneyName, "ProductCode", r.ProductCode, "Lang", r.Lang, "AssetType", r.AssetType, "Description", r.Description, "Created", r.Created); }
       } }
   ], function () {
     fresh("asst");
@@ -329,7 +333,7 @@ function deleteAssets(names) {
     return true;
   });
 }
-function assetsOfJourney(journey) { var l = readAssets(), out = []; for (var i = 0; i < l.length; i++) { if (l[i].journey === journey) { out.push(l[i].name); } } return out; }
+function assetsOfCamp(name, comm) { var l = readAssets(), out = []; for (var i = 0; i < l.length; i++) { if (l[i].campaign === name && l[i].comm === comm) { out.push(l[i].name); } } return out; }
 function campPart(s) {
   s.camp = []; s.campErr = "";
   try { s.camp = readCamp(); } catch (eCa) { s.campErr = "the data extension " + CA_DE_KEY + " cannot be read (create it first, see the README): " + errText(eCa); }
@@ -664,34 +668,33 @@ function handlePost() {
       return reply(jmapPart({}), jma ? "Friendly name saved: " + jmn + " -> " + jma : "Friendly name removed: " + jmn);
     }
     if (a === "camp_save") {
-      var cb = caBuild(req), oldAs = [], stale = [], keep = {}, known = {}, q, prefix, exCamp;
+      var cb = caBuild(req), oldAs = [], stale = [], keep = {}, known = {}, q, exCamp;
       if (cb.error) { return { error: cb.error }; }
       try { oldAs = readAssets(); }
       catch (eRd) { if (cb.assets.length) { return { error: "the data extension " + CA_AS_KEY + " cannot be read (create it first, see the README): " + errText(eRd) }; } }
       for (q = 0; q < oldAs.length; q++) { known[oldAs[q].name] = oldAs[q]; }
       for (q = 0; q < cb.assets.length; q++) {
         var ea = known[cb.assets[q].AssetName];
-        if (ea !== undefined && ea.journey !== cb.row.JourneyName) { return { error: "the asset " + ea.name + " already belongs to the journey " + ea.journey + ": change the campaign name or remove that campaign first" }; }
+        if (ea !== undefined && (ea.campaign !== cb.row.CampaignName || ea.comm !== cb.row.Comm)) { return { error: "the asset " + ea.name + " already belongs to the campaign " + ea.campaign + " (" + ea.comm + "): change the campaign name or remove that campaign first" }; }
         if (ea !== undefined) { cb.assets[q].Created = ea.created || cb.assets[q].Created; }   /* la date de creation d'origine est gardee */
         keep[cb.assets[q].AssetName] = 1;
       }
-      prefix = cb.row.Flow + "_" + cb.row.Comm + "_";   /* un journey peut etre partage par deux types de communication (ALL) : on ne retire que les assets de celui-ci */
-      for (q = 0; q < oldAs.length; q++) { if (oldAs[q].journey === cb.row.JourneyName && keep[oldAs[q].name] !== 1 && oldAs[q].name.indexOf(prefix) === 0) { stale.push(oldAs[q].name); } }
-      exCamp = findCamp(cb.row.JourneyName);
+      for (q = 0; q < oldAs.length; q++) { if (oldAs[q].campaign === cb.row.CampaignName && oldAs[q].comm === cb.row.Comm && keep[oldAs[q].name] !== 1) { stale.push(oldAs[q].name); } }
+      exCamp = findCamp(cb.row.CampaignName, cb.row.Comm);
       if (exCamp && exCamp.created) { cb.row.Created = exCamp.created; }
       saveCamp(cb.row);
       if (cb.assets.length) { saveAssets(cb.assets); }
       if (stale.length) { deleteAssets(stale); }
-      logAdmin("camp_save", cb.row.JourneyName, cb.row.Products + " / " + cb.assets.length + " assets, " + stale.length + " removed");
-      return reply(campPart({}), "Campaign saved: " + cb.row.JourneyName + " (" + cb.assets.length + " assets" + (stale.length ? ", " + stale.length + " removed" : "") + ")");
+      logAdmin("camp_save", cb.row.CampaignName + " " + cb.row.Comm, cb.row.Products + " / " + cb.assets.length + " assets, " + stale.length + " removed");
+      return reply(campPart({}), "Campaign saved: " + cb.row.CampaignName + " / " + cb.row.Comm + " (" + cb.assets.length + " assets" + (stale.length ? ", " + stale.length + " removed" : "") + ")");
     }
     if (a === "camp_delete") {
-      var cdn = trim(req.name), cdAs;
-      if (!cdn || !findCamp(cdn)) { return { error: "unknown campaign" }; }
-      try { cdAs = assetsOfJourney(cdn); } catch (eRd2) { return { error: "the data extension " + CA_AS_KEY + " cannot be read, nothing was removed: " + errText(eRd2) }; }
+      var cdn = trim(req.name), cdc = trim(req.comm), cdAs;
+      if (!cdn || !cdc || !findCamp(cdn, cdc)) { return { error: "unknown campaign" }; }
+      try { cdAs = assetsOfCamp(cdn, cdc); } catch (eRd2) { return { error: "the data extension " + CA_AS_KEY + " cannot be read, nothing was removed: " + errText(eRd2) }; }
       if (cdAs.length) { deleteAssets(cdAs); }   /* d'abord les assets : en cas d'echec la campagne reste visible et on peut recommencer */
-      deleteCamp(cdn);
-      logAdmin("camp_delete", cdn, cdAs.length + " assets");
+      deleteCamp(cdn, cdc);
+      logAdmin("camp_delete", cdn + " " + cdc, cdAs.length + " assets");
       return reply(campPart({}), "Campaign removed");
     }
     if (a === "pm_add" || a === "pm_remove") {
@@ -806,7 +809,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
 .note{font-size:.75rem;color:var(--mute);margin-top:14px}
 .prodsel{border:1px solid var(--line);border-radius:12px;padding:8px 14px 12px;margin:0 0 14px}.prodsel legend{font-size:.75rem;font-weight:600;color:var(--mute);padding:0 6px}
 .prodsel label{display:inline-flex;align-items:center;gap:6px;margin:4px 16px 4px 0;font-size:.85rem;cursor:pointer}.prodsel input{width:18px;height:18px;min-width:0}.prodsel .sep{display:inline-block;width:1px;height:18px;background:var(--line);margin:0 14px 0 0;vertical-align:middle}
-.prodsel[hidden]{display:none}.caassets{max-height:320px;overflow-y:auto;margin-bottom:14px}.caNames{font-size:.78rem;line-height:1.5;margin-top:4px}.caout{display:block;max-width:100%;overflow-x:auto}.caout td{vertical-align:middle}.caout td:first-child{width:220px;font-weight:600;color:var(--mute);white-space:nowrap}.caout .mono{word-break:break-all}.caout button{padding:4px 12px;height:auto;font-size:.78rem}
+.prodsel[hidden]{display:none}#caModeWrap label,#caMode{max-width:100%}.caassets{max-height:320px;overflow-y:auto;margin-bottom:14px}.caNames{font-size:.78rem;line-height:1.5;margin-top:4px}.caout{display:block;max-width:100%;overflow-x:auto}.caout td{vertical-align:middle}.caout td:first-child{width:220px;font-weight:600;color:var(--mute);white-space:nowrap}.caout .mono{word-break:break-all}.caout button{padding:4px 12px;height:auto;font-size:.78rem}
 .warnbox{border:2px solid var(--err);color:var(--err);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-weight:600}
 .chip{display:inline-flex;align-items:center;gap:6px;margin:2px 6px 2px 0;padding:2px 4px 2px 10px;border-radius:14px;border:1px solid var(--pink-mid);background:var(--pink-bg);font-size:.8rem}
 .chip button,.chip button:hover{padding:0 7px;height:auto;border-radius:10px;font-size:.8rem;line-height:1.4;background:none;color:var(--err);border:0}
@@ -921,7 +924,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
         <label>Activation month<select id="caMonth"></select></label>
       </form>
       <fieldset class="prodsel" id="caCovered" hidden><legend>Products covered by the campaign</legend><span class="items"></span></fieldset>
-      <div class="row" id="caModeWrap" hidden><label>Asset names<select id="caMode"><option value="campaign">Campaign product (e.g. MKT_NEWS_ALL)</option><option value="each">One set per product (e.g. ODD_OFF_CAR)</option></select></label></div>
+      <div class="row" id="caModeWrap" hidden><label>Asset names<select id="caMode"><option value="campaign">Campaign product (e.g. MKT_NEWS_ALL)</option><option value="each">One set per product (e.g. ODD_OFF_CAR, offers)</option></select></label></div>
       <fieldset class="prodsel" id="caTypes"><legend>Assets to generate (a French and a Dutch version of each)</legend></fieldset>
       <table id="caOut" class="caout"></table>
       <div id="caAssets"></div>
@@ -1129,7 +1132,7 @@ function renderProd(){
   $('pmBox').innerHTML = groups.length ? '<table><thead><tr><th>Product group</th><th>Email (product|journey)</th><th>Lead Page_Origin__c</th><th>Contract Product2__c</th></tr></thead><tbody>'+groups.map(g=>`<tr><td class="k mono">${esc(g)}</td><td>${chips(g,'EMAIL')}</td><td>${chips(g,'LEAD')}</td><td>${chips(g,'CONTRACT')}</td></tr>`).join('')+'</tbody></table>' : (ST.pmapErr ? '' : '<p class="d">No mapping yet: click "Add the default mapping" to start from the rules currently used by the conversions queries.</p>');
 }
 /* ---- campaign names : same rules as the server (the server recomputes everything when saving) ---- */
-const CA_FLOWS = {MKT:['XSELL:Cross-Sell','EVNT:Event','INFO:Information','NEWS:Newsletter','PROMO:Promotion','SURV:Survey','WTHR:Weather'],OCM:['CLAIM:Claim'],OCL:['OFF:Offer'],OCX:['BDAY:Birthday','INFO:Information','KM:Mileage','POCL:Post Claim','SURV:Survey','WELC:Welcome','WDR:Withdrawal','VVV:Replace Vehicle'],ODD:['CLAIM:Claim','DUN:Dunning','GREEN:Green Card','INV:Invoice','OFF:Offer','POL:Policy'],ODO:['OFF:Offer Viewed','LEAD:Reminder','PRICE:Price'],OKM:['SCE1:Mileage Scenario 1','SCE2:Mileage Scenario 2','SCE3:Mileage Scenario 3'],ORF:['REQ:RFI Request','INS:RFI Insufficient Data']};
+const CA_FLOWS = {MKT:['XSELL:Cross-Sell','EVNT:Event','INFO:Information','NEWS:Newsletter','PROMO:Promotion','SURV:Survey','WTHR:Weather'],OCM:['CLAIM:Claim'],OCL:['OFF:Offer'],OCX:['BDAY:Birthday','INFO:Information','KM:Mileage','POCL:Post Claim','SURV:Survey','WELC:Welcome','WDR:Withdrawal','VVV:Replace Vehicle'],ODD:['CLAIM:Claim','DOC:Documents','DOCS:Documents (DOCS)','DUN:Dunning','GREEN:Green Card','INV:Invoice','OFF:Offer','POL:Policy'],ODO:['OFF:Offer Viewed','LEAD:Reminder','PRICE:Price'],OKM:['SCE1:Mileage Scenario 1','SCE2:Mileage Scenario 2','SCE3:Mileage Scenario 3'],ORF:['REQ:RFI Request','INS:RFI Insufficient Data']};
 const CA_PRODUCTS = [['ASS','Assistance'],['BIK','Bike'],['CAR','Car'],['CAT','Cat'],['DOG','Dog'],['FAM','Family'],['FUN','Funerals'],['REN','Renters'],['OWN','Owner'],['MOT','Motor']];
 const CA_GROUPS = {HOM:['REN','OWN'],PET:['CAT','DOG'],VEH:['CAR','MOT']}, CA_LANGS = ['FR','NL'];
 const CA_TYPES = [['EM','First Email'],['EMA','Email A (A/B Test)'],['EMB','Email B (A/B Test)'],['REM','Reminder'],['SMS','SMS']];
@@ -1159,7 +1162,7 @@ function caCompute(){
   if (!v.flow) miss.push('flow type'); if (!v.comm) miss.push('type of communication'); if (!v.product) miss.push('product'); else if (!v.covered.length) miss.push('at least one covered product'); if (!v.camp) miss.push('campaign name'); if (!v.month) miss.push('activation month');
   const out = {v, miss, assets: []};
   if (!miss.length){
-    const commj = (v.flow==='ODO' || v.flow==='OCL' || (v.flow==='ODD' && v.comm!=='OFF')) ? 'ALL' : v.comm;
+    const commj = (v.flow==='ODO' || v.flow==='OCL' || (v.flow==='ODD' && !['OFF','DOC','DOCS'].includes(v.comm))) ? 'ALL' : v.comm;
     out.sfmc = [v.flow,v.product,v.camp,v.month].join('_'); out.code = ('email_sfmc_'+out.sfmc).toLowerCase(); out.journey = [v.flow,commj,v.product,v.camp,v.month].join('_');
     out.link = '?pk_campaign='+out.code+'&pk_source=sfmc&pk_medium=email&pk_cid=[ADD CAMPAIGN ID]';
     const prods = v.mode==='each' ? v.covered : [v.product];
@@ -1174,14 +1177,14 @@ function renderCampForm(){
   $('caAssets').innerHTML = r.assets.length ? `<div class="row"><b>${r.assets.length} asset name${r.assets.length>1?'s':''}</b><button type="button" class="sec" data-copyall="name">Copy all names</button><button type="button" class="sec" data-copyall="descr">Copy all descriptions</button></div><div class="tblwrap caassets"><table><thead><tr><th>Email / SMS name</th><th>Description</th></tr></thead><tbody>${r.assets.map(a=>`<tr><td class="mono">${esc(a.name)}</td><td class="mono d">${esc(a.descr)}</td></tr>`).join('')}</tbody></table></div>` : '';
   $('caAssets').dataset.list = JSON.stringify(r.assets);
   $('caSave').disabled = !!r.miss.length;
-  const gone = r.miss.length ? 0 : (ST.assets||[]).filter(a=>a.journey===r.journey && a.name.startsWith(r.v.flow+'_'+r.v.comm+'_') && !r.assets.some(x=>x.name===a.name)).length;
+  const gone = r.miss.length ? 0 : (ST.assets||[]).filter(a=>a.campaign===r.sfmc && a.comm===r.v.comm && !r.assets.some(x=>x.name===a.name)).length;
   $('caHint').textContent = r.miss.length ? 'Missing: '+r.miss.join(', ')+'.' : (r.v.multi ? 'Covered products kept: '+r.v.covered.join(', ')+'. ' : '')+(gone ? gone+' registered asset'+(gone>1?'s':'')+' no longer ticked will be removed.' : r.assets.length ? '' : 'No asset ticked: only the campaign is registered.');
 }
 function renderCamp(){
   const rows = ST.camp||[], as = ST.assets||[]; $('cntCamp').textContent = rows.length; const em = [ST.campErr, ST.assetsErr].filter(Boolean).join(' '); $('caErr').hidden = !em; $('caErr').textContent = em;
-  const by = {}; as.forEach(a=>{ (by[a.journey] = by[a.journey]||[]).push(a.name); });
-  const f = $('caFilter').value.trim().toLowerCase(), shown = rows.filter(r=>!f || (r.name+' '+r.campaign+' '+r.products+' '+(by[r.name]||[]).join(' ')).toLowerCase().includes(f)).sort((a,b)=>b.created.localeCompare(a.created)||a.name.localeCompare(b.name));
-  $('caBox').innerHTML = shown.length ? '<div class="tblwrap"><table><thead><tr><th>Journey name</th><th>Product</th><th>Covered products</th><th>Month</th><th>Assets</th><th>Registered</th><th></th></tr></thead><tbody>'+shown.map(r=>{ const n = by[r.name]||[]; return `<tr><td class="k mono">${esc(r.name)}</td><td class="mono">${esc(r.pcode)}</td><td class="mono">${esc(r.products.split(',').join(' · '))}</td><td>${esc(r.month)}</td><td>${n.length ? `<details><summary>${n.length} asset${n.length>1?'s':''}</summary><div class="mono caNames">${n.sort().map(esc).join('<br>')}</div></details>` : '<span class="d">–</span>'}</td><td class="d">${esc(r.created)}</td><td class="actions"><button type="button" class="danger" data-cd="${esc(r.name)}" aria-label="Remove ${esc(r.name)}">Remove</button></td></tr>`; }).join('')+'</tbody></table></div>' : `<p class="d">${rows.length ? 'No campaign matches this search.' : 'No campaign registered yet.'}</p>`;
+  const by = {}; as.forEach(a=>{ (by[a.campaign+'|'+a.comm] = by[a.campaign+'|'+a.comm]||[]).push(a.name); });
+  const f = $('caFilter').value.trim().toLowerCase(), shown = rows.filter(r=>!f || (r.name+' '+r.comm+' '+r.journey+' '+r.products+' '+(by[r.name+'|'+r.comm]||[]).join(' ')).toLowerCase().includes(f)).sort((a,b)=>b.created.localeCompare(a.created)||a.name.localeCompare(b.name)||a.comm.localeCompare(b.comm));
+  $('caBox').innerHTML = shown.length ? '<div class="tblwrap"><table><thead><tr><th>Campaign name</th><th>Comm.</th><th>Journey name</th><th>Product</th><th>Covered products</th><th>Assets</th><th>Registered</th><th></th></tr></thead><tbody>'+shown.map(r=>{ const n = by[r.name+'|'+r.comm]||[]; return `<tr><td class="k mono">${esc(r.name)}</td><td class="mono">${esc(r.comm)}</td><td class="mono">${esc(r.journey)}</td><td class="mono">${esc(r.pcode)}</td><td class="mono">${esc(r.products.split(',').join(' · '))}</td><td>${n.length ? `<details><summary>${n.length} asset${n.length>1?'s':''}</summary><div class="mono caNames">${n.sort().map(esc).join('<br>')}</div></details>` : '<span class="d">–</span>'}</td><td class="d">${esc(r.created)}</td><td class="actions"><button type="button" class="danger" data-cd="${esc(r.name)}" data-cm="${esc(r.comm)}" aria-label="Remove ${esc(r.name)} ${esc(r.comm)}">Remove</button></td></tr>`; }).join('')+'</tbody></table></div>' : `<p class="d">${rows.length ? 'No campaign matches this search.' : 'No campaign registered yet.'}</p>`;
   renderCampForm();
 }
 function render(hit){
@@ -1278,7 +1281,7 @@ async function caCopy(t){
 delegate($('caOut'), 'click', '[data-copy]', async b=>{ const t = JSON.parse($('caOut').dataset.vals)[+b.dataset.copy]; await caCopy(t); say('Copied: '+t); });
 delegate($('caAssets'), 'click', '[data-copyall]', async b=>{ const l = JSON.parse($('caAssets').dataset.list).map(a=>a[b.dataset.copyall]); await caCopy(l.join('\n')); say('Copied '+l.length+' '+(b.dataset.copyall==='name'?'names':'descriptions')); });
 $('caSave').onclick = async ()=>{ const v = caValues(); await act('camp_save',{flow:v.flow,comm:v.comm,product:v.product,covered:v.covered,assetMode:v.mode,types:v.types,campaign:v.camp,month:v.month}); };
-delegate($('caBox'), 'click', '[data-cd]', b=>confirmAct('Remove the campaign '+b.dataset.cd+' and its registered assets from the register ? (Journeys and emails are not affected.)','Remove','camp_delete',{name:b.dataset.cd}));
+delegate($('caBox'), 'click', '[data-cd]', b=>confirmAct('Remove the campaign '+b.dataset.cd+' ('+b.dataset.cm+') and its registered assets from the register ? (Journeys and emails are not affected.)','Remove','camp_delete',{name:b.dataset.cd,comm:b.dataset.cm}));
 $('fProd').onsubmit = async e=>{ e.preventDefault(); if (await act('pm_add',{source:$('pmSrc').value,value:$('pmVal').value,group:$('pmGrp').value})){ $('pmVal').value=''; $('pmVal').focus(); } };
 $('pmSeed').onclick = ()=>act('pm_seed',{rows:PM_DEFAULT});
 $('fLab').onsubmit = async e=>{ e.preventDefault(); if (await act('cfg_set',{key:'label_'+$('labKind').value+'_'+$('labCode').value.trim(),value:$('labText').value})){ LABOPEN[$('labKind').value] = true; renderLab(); $('labCode').value=''; $('labText').value=''; $('labCode').focus(); } };
