@@ -608,7 +608,7 @@ function parseEmail(name){
   const o = {raw, clean, fam:(p[0]||'').toUpperCase(), type:(p[1]||'').toUpperCase(), product:normProd(p[2]), campaign:'', lang:'', asset:'', detail:'', label:clean};
   if (p.length >= 4){
     const campRaw = p[3]||'';
-    o.campaign = campRaw.split('-')[0]; o.labelFull = null;
+    o.campaign = campRaw.split('-')[0];
     for (let i=4;i<p.length;i++){ if (/^(FR|NL)$/i.test(p[i])){ o.lang = p[i].toUpperCase(); break; } }
     for (let i=4;i<p.length;i++){ if (/^(EM|EMA|EMB|REM|SMS)$/i.test(p[i])){ o.asset = p[i].toUpperCase(); break; } }   /* asset type : first email, A/B versions, reminder, SMS */
     const low = raw.toLowerCase();
