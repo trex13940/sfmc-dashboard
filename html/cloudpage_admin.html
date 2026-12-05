@@ -1147,6 +1147,7 @@ function caCoveredBuild(){   /* cases des produits couverts : seulement pour ALL
   $('caCovered').hidden = !multi; $('caModeWrap').hidden = !multi;
   $('caCovered').querySelector('.items').innerHTML = multi ? list.map(c=>`<label><input type="checkbox" data-cap="${c}" checked> ${esc(caLabel(c))} <span class="mono d">${c}</span></label>`).join('') : '';
 }
+function caDefaultMode(){ $('caMode').value = $('caComm').value === 'OFF' ? 'each' : 'campaign'; }   /* offres : un jeu d'assets par produit ; les autres communications (newsletters, documents, factures...) gardent le code de la campagne, ex. ALL */
 function caValues(){
   const flow = $('caFlow').value, comm = $('caComm').value, product = $('caProd').value, camp = $('caName').value.replace(/[\W_]+/g,''), month = $('caMonth').value, list = caExpand(product);
   const covered = list.length > 1 ? list.filter(c=>{ const i = document.querySelector(`[data-cap="${c}"]`); return i && i.checked; }) : list;
@@ -1260,9 +1261,10 @@ $('fIp').onsubmit = async e=>{ e.preventDefault(); if (await act('ip_add',{ip:$(
 $('fLink').onsubmit = async e=>{ e.preventDefault(); if (await act('link_set',{pattern:$('lkPat').value,name:$('lkName').value})){ $('lkPat').value=''; $('lkName').value=''; $('lkPat').focus(); } };
 $('lkEx').onclick = async ()=>{ for (const [p,n] of LINK_EX) if (!(await act('link_set',{pattern:p,name:n}))) break; };
 caInit(); caCoveredBuild(); renderCampForm();
-$('caFlow').onchange = ()=>{ $('caComm').innerHTML = '<option value="">Select…</option>'+(CA_FLOWS[$('caFlow').value]||[]).map(x=>{ const [c,l]=x.split(':'); return `<option value="${c}">${esc(l)}</option>`; }).join(''); $('caMode').value = $('caFlow').value === 'MKT' ? 'campaign' : 'each'; renderCampForm(); };
+$('caFlow').onchange = ()=>{ $('caComm').innerHTML = '<option value="">Select…</option>'+(CA_FLOWS[$('caFlow').value]||[]).map(x=>{ const [c,l]=x.split(':'); return `<option value="${c}">${esc(l)}</option>`; }).join(''); caDefaultMode(); renderCampForm(); };
 $('caProd').onchange = ()=>{ caCoveredBuild(); renderCampForm(); };
 ['caComm','caName','caMonth','caMode'].forEach(id=>{ $(id).addEventListener('input', renderCampForm); $(id).addEventListener('change', renderCampForm); });
+$('caComm').addEventListener('change', caDefaultMode);
 $('caCovered').addEventListener('change', renderCampForm);
 $('caTypes').addEventListener('change', e=>{
   const c = e.target; if (c.id==='caTAll') document.querySelectorAll('[data-cat]').forEach(i=>i.checked = c.checked);
