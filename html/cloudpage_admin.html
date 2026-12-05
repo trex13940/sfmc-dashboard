@@ -184,7 +184,7 @@ function ipsPart(s) {
 function cfgPart(s) { s.cfg = cfgView(); return s; }
 function jmapPart(s) {
   s.jmap = []; s.jmapErr = "";
-  try { s.jmap = readJmap(); } catch (eJm) { s.jmapErr = "the data extension " + JM_DE_KEY + " cannot be read (create it first and run query 27, see the README): " + errText(eJm); }
+  try { s.jmap = readJmap(); } catch (eJm) { s.jmapErr = "the data extension " + JM_DE_KEY + " cannot be read (create it first and run Q02_journey_map, see the README): " + errText(eJm); }
   return s;
 }
 function pmapPart(s) {
@@ -514,7 +514,7 @@ function handlePost() {
       var jmn = trim(req.name), jma = trim(req.alias);
       if (!jmn || jmn.length > 200) { return { error: "unknown journey" }; }
       if (jma && !/^[A-Za-z0-9 .\-]{1,60}$/.test(jma)) { return { error: "friendly name: 1 to 60 letters, digits, spaces, dots or hyphens (no underscore)" }; }
-      if (!findJm(jmn)) { return { error: "this journey is not in the journey mapping data extension (run query 27)" }; }
+      if (!findJm(jmn)) { return { error: "this journey is not in the journey mapping data extension (run Q02_journey_map)" }; }
       setJm(jmn, jma); logAdmin("jm_save", jmn, jma);
       return reply(jmapPart({}), jma ? "Friendly name saved: " + jmn + " -> " + jma : "Friendly name removed: " + jmn);
     }
@@ -700,7 +700,7 @@ dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 
 
     <section class="panel" id="p-jn" role="tabpanel" aria-labelledby="tab-jn" hidden>
       <h2>Journey names</h2>
-      <p class="sub">Operational journeys (Oxx_…) listed in the data extension <span class="mono">DASH_Journey_Map</span> (filled by query 27). Give the <b>same friendly name</b> to the journeys that have the same purpose (old and new version): the dashboard then reports them as one journey. The friendly name replaces the campaign part of the journey name; family, type, product and period stay as they are, so only journeys that otherwise share them are merged.</p>
+      <p class="sub">Operational journeys (Oxx_…) listed in the data extension <span class="mono">DASH_Journey_Map</span> (filled by Q02_journey_map). Give the <b>same friendly name</b> to the journeys that have the same purpose (old and new version): the dashboard then reports them as one journey. The friendly name replaces the campaign part of the journey name; family, type, product and period stay as they are, so only journeys that otherwise share them are merged.</p>
       <div id="jnErr" class="warnbox" role="alert" hidden></div>
       <div class="row" id="jnTools">
         <label class="grow">Search<input id="jnFilter" type="search" placeholder="journey or friendly name..." autocomplete="off"></label>
@@ -911,7 +911,7 @@ function renderJn(){
       return `<tr><td><input type="checkbox" data-jsel="${esc(x.name)}" aria-label="Select ${esc(x.name)}"${JNSEL.has(x.name)?' checked':''}></td><td class="k mono" style="word-break:break-all">${esc(x.name)}</td>`+
         `<td><span class="inl"><input data-jn="${esc(x.name)}" value="${esc(x.alias)}" maxlength="60" size="22" placeholder="(none)" aria-label="Friendly name of ${esc(x.name)}"><button type="button" class="sec" data-jns="${esc(x.name)}">Save</button></span></td>`+
         `<td class="d mono" style="word-break:break-all">${x.alias ? esc(c) : '–'}${n>1 ? ' <span class="pill ok" title="Journeys reported under this name">'+n+' journeys</span>' : ''}</td></tr>`; }).join('') : '<tr><td colspan="4" class="d">No journey matches the search.</td></tr>')+'</tbody></table>'
-    : '<p class="d">'+(ST.jmapErr ? '' : 'The data extension is empty: run query 27 (sql/27_journey_map.sql) to list the Oxx journeys.')+'</p>';
+    : '<p class="d">'+(ST.jmapErr ? '' : 'The data extension is empty: run Q02_journey_map (sql/quotidien/Q02_journey_map.sql) to list the Oxx journeys.')+'</p>';
   JNSHOWN = shown; jnBulkUi();
 }
 function renderProd(){

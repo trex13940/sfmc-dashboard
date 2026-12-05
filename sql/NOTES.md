@@ -2,7 +2,7 @@
 
 Les fichiers `.sql` ne contiennent volontairement **aucun commentaire** : Automation Studio refuse parfois (`Incorrect syntax near the keyword SELECT`) les requêtes avec commentaires, et signale les apostrophes dans les commentaires. Les explications sont ici.
 
-## 01_journey_kpi_monthly.sql
+## quotidien/Q01_journey_kpi_monthly.sql
 ```
 Cible : DASH_Journey_KPI_Monthly  | Mode : Update (upsert)  | PK : JourneyName + Month
    Rafraîchit le mois courant + le mois précédent (les Data Views ne gardent que ~6 mois :
@@ -26,21 +26,32 @@ MKT_ ou Oxx_
 ```
 
 ## Fichiers et ordre d'exécution
+Voir le README (section « Automation Studio : classement et ordre des requêtes ») pour les tableaux complets. Résumé : `quotidien/Q01` à `Q15` (automation quotidienne, dans l'ordre), `backfill/B01` à `B10` (une seule fois), `audit/A01` à `A05` (à la demande), `diagnostic/D01` à `D03` (Query Studio), `archive/` (anciennes requêtes de conversions en une seule requête).
 
-| Fichier | Rôle | DE cible (mode Update) | Fréquence |
+### Correspondance anciens numéros → nouveaux fichiers
+Cette documentation et d'anciens messages parlent encore de « la requête 28 », « la 04 », etc. :
+
+| Ancien | Nouveau | Ancien | Nouveau |
 |---|---|---|---|
-| 01_journey_kpi_monthly.sql | KPI par journey et par mois | DASH_Journey_KPI_Monthly | quotidienne |
-| 02_conversions.sql | Leads attribués (last touch) | DASH_Conversions | quotidienne |
-| 06_email_kpi_monthly.sql | KPI par email (activité) | DASH_Email_KPI_Monthly | quotidienne |
-| 08_link_clicks_monthly.sql | Clics par lien | DASH_Link_Monthly | quotidienne |
-| 10_domain_monthly.sql | Envois / bounces / complaints par domaine | DASH_Domain_Monthly | quotidienne |
-| 13_sms_monthly.sql | SMS par journey et asset | DASH_SMS_Monthly | quotidienne |
-| 03, 04, 07, 09, 11, 14 | Backfill du 01/07/2026 au jour de lancement (même cibles) | idem | une seule fois |
-| 00, 05, 12 | Diagnostics et sondes (Query Studio uniquement) | – | à la demande |
+| 01 | `quotidien/Q01_journey_kpi_monthly` | 03 | `backfill/B01_journey_kpi` |
+| 27 | `quotidien/Q02_journey_map` | 07 | `backfill/B02_email_kpi` |
+| 28 | `quotidien/Q03_journey_kpi_daily` | 09 | `backfill/B03_link_clicks` |
+| 06 | `quotidien/Q04_email_kpi_monthly` | 11 | `backfill/B04_domain` |
+| 08 | `quotidien/Q05_link_clicks_monthly` | 14 | `backfill/B05_sms` |
+| 10 | `quotidien/Q06_domain_monthly` | 16 | `backfill/B06_sub_monthly` |
+| 13 | `quotidien/Q07_sms_monthly` | 25 | `backfill/B07_publist_monthly` |
+| 15 | `quotidien/Q08_sub_monthly` | 04a / 04b / 04c | `backfill/B08` / `B09` / `B10` (conv_leads, conv_sends, conv_attribution) |
+| 17 | `quotidien/Q09_audience_dist` | 20 | `audit/A01_audit_months` |
+| 18 | `quotidien/Q10_audience_geo` | 19 | `audit/A02_audit_leads` |
+| 23 | `quotidien/Q11_publist_snapshot` | 21 | `audit/A03_audit_summary` |
+| 24 | `quotidien/Q12_publist_monthly` | 22 | `audit/A04_audit_signed` |
+| 02a / 02b / 02c | `quotidien/Q13` / `Q14` / `Q15` (conv_leads, conv_sends, conv_attribution) | 30 | `audit/A05_audit_click_origin` |
+| 02 | `archive/02_conversions_requete_unique` (remplacée par Q13 à Q15) | 00 / 12 / 26 | `diagnostic/D01` / `D02` / `D03` |
+| 04 | `archive/04_backfill_conversions_requete_unique` (remplacée par B08 à B10) | 05 | n'a jamais existé |
 
 Tous les fichiers des automations sont **sans commentaire** (Automation Studio les refuse parfois).
 
-## Dates des backfills (03, 04, 07, 09, 11, 14)
+## Dates des backfills (B01 à B10)
 Dates en CST (heure des Data Views), au format `AAAAMMJJ hh:mm:ss`. Par défaut du **01/07/2026 00:00 CEST (= 30/06/2026 16:00 CST) jusqu'au jour de lancement de l'automation inclus** : la borne haute est `DATEADD(day, 1, GETDATE())` (demain à la même heure, heure des Data Views), donc tout ce qui existe jusqu'à maintenant est pris, sans date de fin à mettre à jour. Juin est retiré (ses envois sortent des Data Views). Au prochain semestre, remplacer seulement la date de début (`20261231 17:00:00`). Pour découper par mois (timeout), remplacer la borne haute par la date de fin du mois (tableau ci-dessous). En cas de timeout (30 min), lancer plusieurs fois en changeant les deux dates du `WHERE s.EventDate` (envois) :
 
 | Mois belge | >= | < |
@@ -73,7 +84,7 @@ Approche « leads d'abord » : la requête part de **tous les leads valides** de
 - **Produits : mapping dans la DE `DASH_Product_Map`** (colonnes `Source`, `Value`, `ProductGroup`, clé primaire sur les trois), modifiable depuis l'onglet « Product mapping » de la page d'administration. `Source` = `LEAD` (valeur ou motif `%` appliqué à `Page_Origin__c`, ex. `%UKP%`), `EMAIL` (motif appliqué à `PRODUIT|NOMDELAJOURNEY` en majuscules ; le motif le plus long l'emporte, ex. `HOM|%OWNER%` l'emporte sur `HOM|%`) ou `CONTRACT` (valeur de `Product2__c`, utilisée par la requête 22).
 - Un lead dont `Page_Origin__c` n'est pas mappé reçoit le groupe `OTHER` (il ne correspond alors qu'aux journeys ALL). **Si `DASH_Product_Map` est vide, seules les journeys ALL reçoivent des leads** : cliquez sur « Add the default mapping » dans la page d'administration avant de lancer 02 / 04. Les valeurs par défaut reproduisent les anciennes règles codées en dur et ajoutent REN = RENTERS.
 - Dans une requête SQL, le nom de la DE (et non sa Customer Key) est utilisé : la DE doit s'appeler `DASH_Product_Map`.
-- **Migration** : ajoutez à `DASH_Conversions` les champs `OriginKind` Text(1), `ConvJourney` Text(200), `ConvEmailName` Text(200) et `ConvSendMonth` Text(7), puis relancez `04_backfill_conversions.sql` une fois (par mois si le délai de 30 minutes est atteint). Tant que ces champs n'existent pas, le dashboard fonctionne comme avant et le signale.
+- **Migration** : ajoutez à `DASH_Conversions` les champs `OriginKind` Text(1), `ConvJourney` Text(200), `ConvEmailName` Text(200) et `ConvSendMonth` Text(7), puis relancez les backfills de conversions `backfill/B08` à `B10` une fois (par mois si le délai de 30 minutes est atteint). Tant que ces champs n'existent pas, le dashboard fonctionne comme avant et le signale.
 
 ## Audit de l'attribution des leads (19 à 22)
 Pour valider la logique et comprendre pourquoi des leads manquent. Aucune de ces requêtes n'alimente le dashboard.
@@ -83,7 +94,7 @@ Pour valider la logique et comprendre pourquoi des leads manquent. Aucune de ces
 - **22** `DASH_Audit_Signed` (clé LeadId, Overwrite) : pour les leads Signed de `DASH_Conversions`, nombre de contrats Active / Future du même email (`Contact_Salesforce_1.Email` = email du lead ; hypothèse à vérifier) et nombre dont `Product2__c` (mappé en groupe via les lignes `CONTRACT`) correspond au produit du lead.
 - Les compteurs peuvent compter plusieurs fois un même envoi quand un produit appartient à plusieurs groupes (VEH = CAR et MOT).
 
-## Colonnes et hypothèses à vérifier avec 12_probes.sql
+## Colonnes et hypothèses à vérifier avec diagnostic/D02_probes.sql
 - `_Sent.Domain` (insights domaines), `_Job.EmailName` (activités), `_Click.LinkName` / `LinkContent` (liens), `HASHBYTES` (clé de DASH_Link_Monthly).
 
 ## SMS (13 et 14)
@@ -98,7 +109,7 @@ Basées sur votre requête de reporting (quarterly) et adaptées au rythme mensu
 ## Base abonnés et géographie (15 à 18)
 - **15 / 16** : `DASH_Sub_Monthly` (clé : SubscriberKey + Month). Par abonné et par mois (CET) : `RecMkt` / `RecOps` = e-mails reçus (envoyés et non bounced) des journeys MKT_ / Oxx_, `OpenMkt` / `ClickMkt` = ouvertures / clics uniques sur les e-mails marketing. Mode Update : seuls le mois courant et le précédent sont recalculés, l'historique n'est jamais écrasé.
 - **17** : `DASH_Audience_Dist` (clé : AsOf, Win, Contract, RecBucket, Seg). Abonnés actifs hors leads (`SubscriberKey NOT LIKE '00QP%'`), avec `Contract` = Yes si `Contract_Salesforce_1` contient une ligne `Contact__c` = SubscriberKey et `Status__c` IN ('Active','Future'), sinon No ; répartis par fenêtre (3, 6, 12 mois complets avant le mois courant), par tranche d'e-mails marketing reçus (0, 1-2, 3-5, 6-10, 11-20, 21+) et par segment : `Clicker` (au moins 1 clic), `Opener` (au moins 1 ouverture, pas de clic), `NoEngagement` (reçu, ni ouvert ni cliqué), `NotReached` (aucun e-mail marketing reçu). `Months` = nombre de mois d historique réellement disponibles dans la fenêtre. `AsOf` = mois courant : un instantané par mois est conservé.
-- **18** : `DASH_Contact_Geo` (clé : PostalCode), mode **Overwrite**. Compte les contacts de `Contact_Salesforce_1` (hors leads `00QP%`) par code postal, avec `WithContract` = nombre de ceux ayant un contrat Active ou Future, (`MailingPostalCode`, préfixes B- et BE- retirés, accepté seulement s il compte exactement 4 chiffres entre 1000 et 9999 ; sinon `N/A`). C est une **simple indication de répartition** : pas de jointure avec `_Subscribers` ni avec les envois, pas de notion d engagement ni de fenêtre de temps. `AsOf` = date du calcul (CET). Le fichier garde le nom `18_audience_geo.sql`.
+- **18** : `DASH_Contact_Geo` (clé : PostalCode), mode **Overwrite**. Compte les contacts de `Contact_Salesforce_1` (hors leads `00QP%`) par code postal, avec `WithContract` = nombre de ceux ayant un contrat Active ou Future, (`MailingPostalCode`, préfixes B- et BE- retirés, accepté seulement s il compte exactement 4 chiffres entre 1000 et 9999 ; sinon `N/A`). C est une **simple indication de répartition** : pas de jointure avec `_Subscribers` ni avec les envois, pas de notion d engagement ni de fenêtre de temps. `AsOf` = date du calcul (CET). Le fichier garde le nom `quotidien/Q10_audience_geo.sql`.
 - Si 17 dépasse le délai de 30 minutes sur une très grande base, me le dire pour passer à un calcul par lots (la requête 18 est légère : elle ne lit que les contacts).
 
 ## Page d'administration
@@ -114,7 +125,7 @@ Source : les DE `List_Info` (« Information »), `List_Newsletter`, `List_Promo`
 
 ## Délivrabilité : références des fournisseurs
 - Complaints : `_Complaint` n'est alimentée que par les boucles de retour des fournisseurs qui en envoient (Microsoft, Yahoo). À notre connaissance Gmail n'en envoie pas : le taux de spam de Gmail se lit dans Google Postmaster Tools. Repères : Google, taux de spam sous 0,1 % et jamais 0,3 % ; Yahoo, sous 0,3 %.
-- Bounces : aucun fournisseur ne publie de seuil ; repère de l'industrie, moins de 2 % au total et nettement moins de 1 % de hard bounces. `HardBounces` = nombre de lignes `_Bounce` dont `BounceCategory` commence par « Hard » (requêtes 01, 03, 10, 11) ; la sonde P10 de `12_probes.sql` liste les valeurs réelles.
+- Bounces : aucun fournisseur ne publie de seuil ; repère de l'industrie, moins de 2 % au total et nettement moins de 1 % de hard bounces. `HardBounces` = nombre de lignes `_Bounce` dont `BounceCategory` commence par « Hard » (requêtes 01, 03, 10, 11) ; la sonde P10 de `diagnostic/D02_probes.sql` liste les valeurs réelles.
 - « Delivered » = accepté par le serveur destinataire (envois moins bounces), pas forcément en boîte de réception.
 
 
@@ -168,9 +179,9 @@ La requête unique 02 / 04 dépassait le délai de 30 minutes. Elle est découp�
 
 | Étape | Fichiers | Rôle | DE cible | Mode |
 |---|---|---|---|---|
-| A | `02a_conv_leads.sql` / `04a_backfill_conv_leads.sql` | leads valides de la période (adresse valide, hors domaines de test), groupe produit, abonné correspondant | `DASH_Conv_Leads` | Overwrite |
-| B | `02b_conv_sends.sql` / `04b_backfill_conv_sends.sql` | envois des journeys de ces abonnés (la partie qui lit `_Sent`) avec le produit de chaque journey | `DASH_Conv_Sends` | Overwrite |
-| C | `02c_conv_attribution.sql` / `04c_backfill_conv_attribution.sql` | attribution (mêmes règles qu'avant), ouvert / cliqué, noms d'emails | `DASH_Conversions` | Update |
+| A | `quotidien/Q13_conv_leads.sql` / `backfill/B08_conv_leads.sql` | leads valides de la période (adresse valide, hors domaines de test), groupe produit, abonné correspondant | `DASH_Conv_Leads` | Overwrite |
+| B | `quotidien/Q14_conv_sends.sql` / `backfill/B09_conv_sends.sql` | envois des journeys de ces abonnés (la partie qui lit `_Sent`) avec le produit de chaque journey | `DASH_Conv_Sends` | Overwrite |
+| C | `quotidien/Q15_conv_attribution.sql` / `backfill/B10_conv_attribution.sql` | attribution (mêmes règles qu'avant), ouvert / cliqué, noms d'emails | `DASH_Conversions` | Update |
 
 - **Structures** (créer les deux DE intermédiaires, sans clé primaire) :
   - `DASH_Conv_Leads` : LeadId Text(50), Status Text(100), CreatedDate Date, LastModifiedDate Date, LeadGroup Text(50), SubFound Number, SubID Decimal(18,0) (l'adresse email et la page d'origine ne sont plus copiées : inutiles à l'étape C, donnée personnelle en moins ; si les colonnes `Email` et `PageOrigin` existent déjà dans la DE, elles peuvent être supprimées) (peut être vide).
@@ -179,10 +190,10 @@ La requête unique 02 / 04 dépassait le délai de 30 minutes. Elle est découp�
 - **Mêmes résultats** que la requête unique : jointures et règles inchangées (le groupe produit du lead, le produit du journey, les fenêtres de -30 à +126 jours, le choix de l'email d'origine et de l'email de signature). Un lead dont le produit est dans plusieurs groupes a toujours une ligne par groupe dans `DASH_Conv_Leads`.
 - **Dates (backfill 04)** : à changer dans les trois fichiers : fenêtre des leads dans A, début des envois dans B, même date de début dans les jointures `_Open` / `_Click` de C. Dans les fichiers 02 (quotidiens) tout est relatif à la date du jour.
 - **Si l'étape B dépasse encore le délai** : la lancer en deux fois (première moitié de la période en Overwrite, seconde en **Append**, avec une borne haute `s.EventDate < ...` ajoutée).
-- Les requêtes d'origine `02_conversions.sql` et `04_backfill_conversions.sql` sont conservées telles quelles (version en une seule requête) ; la 19 (audit) et la 30 (clics) restent des requêtes uniques.
+- Les requêtes d'origine (`archive/02_conversions_requete_unique.sql` et `archive/04_backfill_conversions_requete_unique.sql`) sont conservées dans `archive/` en attendant la validation de Q13 à Q15 et B08 à B10 : **elles remplacent la requête unique, elles ne coexistent pas avec elle** (même DE cible `DASH_Conversions`, même calcul) ; à supprimer ensuite. Les audits A02 (ex-19) et A05 (ex-30) restent des requêtes uniques.
 
 ## Revue de l'agent sfmc-data (04/12/2026)
-- **Corrigé** : `24_publist_monthly.sql` ne recalculait pas correctement le mois M-2 (les 7 à 8 premières heures du mois belge manquaient, et le Update écrasait la bonne valeur) : même méthode que 01 (lecture à partir de M-3 puis filtre sur le mois belge) ; `25_backfill_publist_monthly.sql` démarre à `20241231 17:00:00` (= 01/01/2025 00:00 en heure belge) ; **relancer 25 une fois** pour réparer les valeurs déjà écrasées. Longueurs des DE alignées dans le README (`DASH_Conversions.Product` Text(30), `LeadProduct` Text(50), `DASH_Audit_Leads.PageOrigin` Text(200)). `DASH_Conv_Leads` ne contient plus l'adresse email ni la page d'origine.
+- **Corrigé** : `quotidien/Q12_publist_monthly.sql` ne recalculait pas correctement le mois M-2 (les 7 à 8 premières heures du mois belge manquaient, et le Update écrasait la bonne valeur) : même méthode que 01 (lecture à partir de M-3 puis filtre sur le mois belge) ; `backfill/B07_publist_monthly.sql` démarre à `20241231 17:00:00` (= 01/01/2025 00:00 en heure belge) ; **relancer 25 une fois** pour réparer les valeurs déjà écrasées. Longueurs des DE alignées dans le README (`DASH_Conversions.Product` Text(30), `LeadProduct` Text(50), `DASH_Audit_Leads.PageOrigin` Text(200)). `DASH_Conv_Leads` ne contient plus l'adresse email ni la page d'origine.
 - **À vérifier dans Query Studio avant toute modification** (contrôles K1, K2, K5, K13, K14, K16, K21 du rapport complet : `docs/revue_sql_2026-12-04.md`) : sémantique de `IsUnique` pour `_Click` (risque de multiplication des lignes), préfixes de catégories acceptés par `O__[_]%`, journeys écartées du produit, signatures tardives au-delà de la fenêtre des quotidiennes (leads de 92 à 126 jours), comptage des segments SMS de 154 à 160 caractères, longueurs réelles des champs écrits dans `DASH_Conversions`.
 
 ## Requêtes quotidiennes : retour à SubscriberID (05/12/2026)

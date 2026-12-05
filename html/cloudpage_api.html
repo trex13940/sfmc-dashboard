@@ -290,7 +290,7 @@ try {
     var domain = fetchExt("DASH_Domain_Monthly", ["Domain","Month","Sends","Bounces","Complaints"], ["HardBounces"], null, ["Sends","Bounces","Complaints","HardBounces"], null, "DASH_Domain_Monthly", false);
     Write(Stringify({ part: "domain", domain: domain, warnings: warnings }));
   } else if (part === "daily") {
-    /* last ~45 complete days per journey (DASH_Journey_KPI_Daily, query 28) : Highlights */
+    /* last ~45 complete days per journey (DASH_Journey_KPI_Daily, Q03_journey_kpi_daily) : Highlights */
     var dly = optional("DASH_Journey_KPI_Daily", ["JourneyName","SendDay","Category","Sends","Bounces","HardBounces","Opens","UniqueClicks","Unsubscribes","Complaints"],
                        ["Sends","Bounces","HardBounces","Opens","UniqueClicks","Unsubscribes","Complaints"], "DASH_Journey_KPI_Daily");
     Write(Stringify({ part: "daily", daily: dly, warnings: warnings }));
